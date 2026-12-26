@@ -3243,6 +3243,19 @@ if (melds && melds.length) {
       scene.setView(scene.currentView || 'wide');
     }
   }
+  // v5.7：竖屏手机实时解说 —— 长屏常显；短屏默认收成右下胶囊（与牌局分析并列），点开 / 收起。
+  var feedCollapsed = false;
+  function defaultFeedCollapsed() { return defaultAnalysisCollapsed(); }
+  function applyFeedCollapsed(collapsed) {
+    feedCollapsed = !!collapsed;
+    document.body.classList.toggle('feed-collapsed', feedCollapsed);
+    var btn = document.getElementById('feedToggle');
+    if (btn) {
+      btn.setAttribute('aria-expanded', String(!feedCollapsed));
+      btn.setAttribute('aria-label', feedCollapsed ? '展开实时解说' : '收起实时解说');
+      btn.title = feedCollapsed ? '展开实时解说' : '收起实时解说';
+    }
+  }
 
   /* ----------------------------- 启动 ----------------------------- */
   async function init() {
@@ -3284,6 +3297,7 @@ if (melds && melds.length) {
 
     game = createGame();
     applyAnalysisCollapsed(defaultAnalysisCollapsed(), false);
+    applyFeedCollapsed(defaultFeedCollapsed());
     scene = new MahjongScene($('gl'));
     scene.onOrbitChange = function (on) {
       if (!on) { orbitOn = false; els.orbitBtn.classList.remove('on'); }
@@ -3299,8 +3313,23 @@ if (melds && melds.length) {
       e.preventDefault(); e.stopPropagation();
       applyAnalysisCollapsed(!analysisCollapsed, true);
     });
+    var feedToggleBtn = document.getElementById('feedToggle');
+    if (feedToggleBtn) feedToggleBtn.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      applyFeedCollapsed(!feedCollapsed);
+    });
+    // 决策条实际高度 → CSS 变量 --dec-h：竖屏时让分析 / 解说面板正好落在决策条上方
+    var decBarEl = document.getElementById('decisionBar');
+    function syncDecisionHeight() {
+      var h = decBarEl ? decBarEl.offsetHeight : 0;
+      if (h > 0) document.documentElement.style.setProperty('--dec-h', h + 'px');
+      else document.documentElement.style.removeProperty('--dec-h');
+    }
+    if (decBarEl && window.ResizeObserver) {
+      try { new ResizeObserver(syncDecisionHeight).observe(decBarEl); } catch (e) {}
+    }
     window.addEventListener('orientationchange', function () {
-      setTimeout(function () { applyAnalysisCollapsed(defaultAnalysisCollapsed(), true); }, 260);
+      setTimeout(function () { applyAnalysisCollapsed(defaultAnalysisCollapsed(), true); applyFeedCollapsed(defaultFeedCollapsed()); }, 260);
     });
 
     // 初始 UI

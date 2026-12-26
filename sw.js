@@ -1,5 +1,5 @@
 /* 雀境麻将 · PWA Service Worker（仅在 http/https 下注册；file:// 直接打开不走这里） */
-const CACHE = 'quejing-mahjong-v5.1-r6';
+const CACHE = 'quejing-mahjong-v5.1-r7';
 const ASSETS = [
   './index.html',
   './css/style.css',
