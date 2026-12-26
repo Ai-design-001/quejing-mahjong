@@ -3675,6 +3675,8 @@ if (melds && melds.length) {
         els.loading.style.display = '';
         var txt = els.loading.querySelector('.loading-text');
         if (txt) txt.textContent = '初始化失败：' + (err && err.message ? err.message : err);
+        var rb = document.getElementById('loadingRetry');
+        if (rb) rb.hidden = false;
       }
     });
   }

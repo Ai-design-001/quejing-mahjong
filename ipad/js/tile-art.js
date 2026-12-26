@@ -414,8 +414,14 @@
         var im = new Image();
         im.decoding = 'async';
         var p = new Promise(function (res) {
-          im.onload = function () { res(); };
-          im.onerror = function () { res(); };
+          var settled = false, timer = null;
+          function finish() { if (settled) return; settled = true; if (timer) clearTimeout(timer); res(); }
+          // 个别 iOS Safari 对大数据 URL 的 onload 事件可能迟迟不触发；超时后继续，
+          // 避免 Promise.all 永远卡在加载页（已加载成功的牌面仍会使用，其余回退内置绘制）。
+          timer = setTimeout(finish, 3500);
+          im.onload = finish;
+          im.onerror = finish;
+          setTimeout(function () { if (im.complete && im.naturalWidth > 0) finish(); }, 0);
         });
         // 优先用内嵌 WebP data URL（file:// 下也不会污染 Canvas / WebGL 贴图）；没有时退回同目录 png
         im.src = (root.MJ_TILE_DATA && root.MJ_TILE_DATA[idx]) || (tileBase + (idx < 10 ? '0' : '') + idx + '.png');

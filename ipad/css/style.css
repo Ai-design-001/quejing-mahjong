@@ -2398,3 +2398,13 @@ body.streaming .streambar {
   .transport .tr-btn { padding: 0 9px; font-size: 11px; }
   .transport #speedRange { width: 58px; }
 }
+
+/* v5.14：PWA 自愈 —— 加载卡住时的「重新加载」按钮 / 版本标记 */
+.loading-retry {
+  margin-top: 14px; height: 36px; padding: 0 18px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(232, 194, 127, 0.42); background: rgba(232, 194, 127, 0.12);
+  color: #f4e4c4; font-family: inherit; font-size: 11px; letter-spacing: 1.2px;
+}
+.loading-retry:hover { background: rgba(232, 194, 127, 0.2); }
+.loading-retry[hidden] { display: none; }
+.loading-ver { margin-top: 12px; font-size: 9px; letter-spacing: 1.6px; color: rgba(232, 194, 127, 0.48); }

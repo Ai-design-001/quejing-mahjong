@@ -266,6 +266,8 @@
     <div class="loading-title">雀境</div>
     <div class="loading-text">摆桌 · 洗牌 · 入座</div>
     <div class="loading-bar"><i></i></div>
+    <div class="loading-ver">版本 r15</div>
+    <button type="button" class="loading-retry" id="loadingRetry" hidden>重新加载</button>
   </div>
 </div>
 
@@ -280,10 +282,58 @@
 <script src="js/scene.js"></script>
 <script src="js/app.js"></script>
 <script>
-  // PWA：通过 http(s) 访问时启用离线缓存（file:// 下不注册，不影响直接打开）
-  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
-  }
+  (function () {
+    // 加载卡住兜底：15 秒后显示「重新加载」；不阻止正常进入
+    function wireLoadingRetry() {
+      var rb = document.getElementById('loadingRetry');
+      if (!rb) return;
+      rb.addEventListener('click', function () { location.reload(); });
+      setTimeout(function () {
+        var l = document.getElementById('loading');
+        if (l && !l.classList.contains('done') && rb.hidden) {
+          var tx = l.querySelector('.loading-text');
+          if (tx) tx.textContent = '加载较慢，可点下方重新加载';
+          rb.hidden = false;
+        }
+      }, 15000);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireLoadingRetry);
+    else wireLoadingRetry();
+
+    // PWA：网络优先取最新版本；SW 更新后自动刷新一次（旧缓存 / 旧版本自愈）
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      window.addEventListener('load', function () {
+        var hadController = !!navigator.serviceWorker.controller;
+        navigator.serviceWorker.register('sw.js?r15', { updateViaCache: 'none' }).then(function (reg) {
+          function activateWaiting(w) { if (!w) return; try { w.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {} }
+          if (reg.waiting) activateWaiting(reg.waiting);
+          reg.addEventListener('updatefound', function () {
+            var nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener('statechange', function () {
+              if (nw.state === 'installed') activateWaiting(nw);
+            });
+          });
+          try { reg.update(); } catch (e) {}
+          document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) {
+              try { reg.update(); } catch (e) {}
+              if (reg.waiting) activateWaiting(reg.waiting);
+            }
+          });
+          window.addEventListener('pageshow', function () { try { reg.update(); } catch (e) {} });
+        }).catch(function () {});
+        if (hadController) {
+          var reloaded = false;
+          navigator.serviceWorker.addEventListener('controllerchange', function () {
+            if (reloaded) return;
+            reloaded = true;
+            setTimeout(function () { location.reload(); }, 60);
+          });
+        }
+      });
+    }
+  })();
 </script>
 </body>
 </html>
