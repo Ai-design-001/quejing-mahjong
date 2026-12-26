@@ -2048,3 +2048,83 @@ body.streaming .streambar {
   #rulesModal { padding: 0; }
   .rm-tag.rm-more { color: var(--gold-strong); background: rgba(232, 194, 127, 0.12); }
 }
+
+/* ============================================================
+   v5.9：模式栏扁平化 + 所有模式统一金底黑字 / 规则模块开关 /
+   竖屏播放条恢复「单步 / 速度 / 下一局 / 自动连播」
+   ============================================================ */
+
+/* ---------- 模式栏：去掉「观战 / 上手」单独的深色分段框，6 个入口同一排 ---------- */
+.modebar { gap: 2px; padding: 0 5px; }
+.modebar .mode-seg { display: contents; }
+.modebar .msep { display: none !important; }
+.modebar .mode-seg button,
+.modebar .mode-btn {
+  height: 30px; padding: 0 10px; border: 0; border-radius: 999px;
+  background: transparent; color: #d5ccb8; font-size: 11.5px; font-weight: 500;
+  letter-spacing: .5px; cursor: pointer; box-shadow: none;
+  transition: background .18s, color .18s, box-shadow .18s;
+}
+.modebar .mode-seg button:hover,
+.modebar .mode-btn:hover { background: rgba(255, 255, 255, 0.06); color: var(--ink); }
+.modebar .mode-seg button.on,
+.modebar .mode-btn.on {
+  background: linear-gradient(180deg, #f2d69f, #d9af6a);
+  color: #211607; font-weight: 700;
+  box-shadow: 0 3px 12px rgba(232, 194, 127, 0.24);
+}
+.modebar .mode-seg button.on:hover,
+.modebar .mode-btn.on:hover { color: #211607; background: linear-gradient(180deg, #f2d69f, #d9af6a); }
+@media (max-width: 900px) {
+  .modebar .mode-seg button, .modebar .mode-btn { height: 28px; padding: 0 9px; font-size: 10.5px; }
+}
+@media (max-width: 700px) {
+  .modebar .mode-seg button, .modebar .mode-btn { height: 28px; padding: 0 9px; font-size: 10.5px; letter-spacing: .2px; }
+}
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 1000px) {
+  .modebar .mode-seg button, .modebar .mode-btn { height: 23px; padding: 0 6px; font-size: 9px; letter-spacing: .2px; }
+}
+@media (min-width: 768px) and (min-height: 700px) {
+  .modebar .mode-seg button, .modebar .mode-btn { height: 32px; padding: 0 11px; font-size: 11.5px; }
+}
+@media (min-width: 1000px) and (min-height: 700px) {
+  .modebar .mode-seg button, .modebar .mode-btn { height: 36px; padding: 0 12px; font-size: 12.5px; }
+}
+
+/* ---------- 规则模块：可点选开关（开=金绿点；关=灰掉，下方规则同步收起） ---------- */
+.ro-tag {
+  font-family: inherit; line-height: 1.2; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; transition: background .16s, border-color .16s, color .16s, transform .12s;
+}
+.ro-tag:hover { border-color: rgba(127, 214, 175, 0.42); background: rgba(110, 200, 170, 0.11); }
+.ro-tag:active { transform: scale(0.96); }
+.ro-tag.off {
+  color: var(--muted-dim); background: rgba(255, 255, 255, 0.025);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+.ro-tag.off i { background: transparent; box-shadow: none; border: 1px solid rgba(255, 255, 255, 0.28); }
+.ro-tag.off:hover { border-color: rgba(232, 194, 127, 0.32); background: rgba(232, 194, 127, 0.055); }
+.ro-tag:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.ro-tag[aria-checked="false"] { text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, 0.2); }
+
+/* ---------- 竖屏播放条：恢复 暂停 / 单步 / 速度 / 下一局 / 自动连播 ---------- */
+@media (orientation: portrait) and (max-width: 600px) {
+  .transport {
+    left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom)); transform: none;
+    max-width: none; width: auto; height: 44px; gap: 3px; padding: 0 6px;
+    justify-content: center; border-radius: 999px;
+  }
+  .transport .tr-btn { height: 32px; padding: 0 7px; font-size: 10px; letter-spacing: 0; }
+  .transport #playBtn { min-width: 54px; }
+  .transport #stepBtn,
+  .transport #nextBtn,
+  .transport .auto { display: inline-flex !important; }
+  .transport .auto span { display: inline; }
+  .transport .speedwrap { height: 32px; padding: 0 4px; gap: 3px; }
+  .transport .speed-k { display: none !important; }
+  .transport #speedRange { width: 44px; }
+  .transport .speed-val { width: 25px; font-size: 9.5px; }
+  .transport .auto { padding: 0 1px; gap: 3px; font-size: 9px; }
+  .transport .auto input { width: 12px; height: 12px; }
+}

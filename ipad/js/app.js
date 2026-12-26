@@ -3054,28 +3054,127 @@ if (melds && melds.length) {
   }
 
   var RULE_ICON = { tuidaohu: '胡', xuezhan: '战', xueliu: '流', jiajiang: '鸡' };
-  var RULE_TAGS = {
-    tuidaohu: ['136 张', '可吃碰杠', '点炮/自摸', '经典番型', '十三幺'],
-    xuezhan: ['108 张', '定缺', '无吃', '和牌退出', '6 番封顶', '查花猪/查大叫'],
-    xueliu: ['108 张', '定缺', '和牌继续', '可多次和牌', '6 番封顶', '查花猪/查大叫'],
-    jiajiang: ['108 张', '幺鸡赖子', '飞碰/飞杠', '不设起胡门槛', '7 番（128 倍）封顶', '暗杠/补杠', '抢杠胡', '一炮多响', '飞杠换回', '3/4 鸡喜钱', '自由桌分数上限', '大/小相公']
+  // 规则模块：每个模块是一个可开关的规则条目；secs 指向规则书里对应的小节标题。
+  // 新增玩法：在 VARIANTS 加一项 + 在这里加一组模块；新增规则：在 rules 里按 <b>小节</b>：正文 写一节即可。
+  var RULE_MODULES = {
+    tuidaohu: [
+      { key: 't136', label: '136 张', secs: ['牌'] },
+      { key: 'tchow', label: '可吃碰杠', secs: ['动作'] },
+      { key: 'tself', label: '点炮/自摸', secs: ['和牌'] },
+      { key: 'tfan', label: '经典番型', secs: ['计番'] },
+      { key: 't13', label: '十三幺', secs: ['计番'] }
+    ],
+    xuezhan: [
+      { key: 'x108', label: '108 张', secs: ['牌'] },
+      { key: 'xdq', label: '定缺', secs: ['定缺'] },
+      { key: 'xnochi', label: '无吃', secs: ['动作'] },
+      { key: 'xexit', label: '和牌退出', secs: ['血战'] },
+      { key: 'xcap', label: '6 番封顶', secs: ['番型'] },
+      { key: 'xju', label: '查花猪/查大叫', secs: ['结算'] }
+    ],
+    xueliu: [
+      { key: 'l108', label: '108 张', secs: ['牌/定缺/碰杠/刮风/番型/封顶'] },
+      { key: 'ldq', label: '定缺', secs: ['牌/定缺/碰杠/刮风/番型/封顶'] },
+      { key: 'lgo', label: '和牌继续', secs: ['与血战的唯一区别'] },
+      { key: 'lmore', label: '可多次和牌', secs: ['与血战的唯一区别'] },
+      { key: 'lcap', label: '6 番封顶', secs: ['牌/定缺/碰杠/刮风/番型/封顶'] },
+      { key: 'lju', label: '查花猪/查大叫', secs: ['结算'] }
+    ],
+    jiajiang: [
+      { key: 'j108', label: '108 张', secs: ['牌 / 胡牌'] },
+      { key: 'jwild', label: '幺鸡赖子', secs: ['幺鸡 = 赖子'] },
+      { key: 'jfly', label: '飞碰/飞杠', secs: ['飞碰 / 飞杠'] },
+      { key: 'jmin', label: '不设起胡门槛', secs: ['起胡门槛'] },
+      { key: 'jcap', label: '7 番（128 倍）封顶', secs: ['封顶'] },
+      { key: 'jgang', label: '暗杠/补杠', secs: ['暗杠 / 补杠'] },
+      { key: 'jrob', label: '抢杠胡', secs: ['抢杠胡'] },
+      { key: 'jmulti', label: '一炮多响', secs: ['一炮多响'] },
+      { key: 'jswap', label: '飞杠换回', secs: ['飞杠换回'] },
+      { key: 'jgift', label: '3/4 鸡喜钱', secs: ['3/4 鸡喜钱'] },
+      { key: 'jfree', label: '自由桌分数上限', secs: ['自由桌'] },
+      { key: 'jxg', label: '大/小相公', secs: ['大 / 小相公'] }
+    ]
   };
+  var RULE_MOD_KEY = 'quejing-rule-modules-v1';
+  var ruleModulePrefs = (function () {
+    try { return JSON.parse(localStorage.getItem(RULE_MOD_KEY) || '{}') || {}; } catch (e) { return {}; }
+  })();
+  function ruleModuleOn(variant, key) {
+    var st = ruleModulePrefs[variant];
+    return !st || st[key] !== false;
+  }
+  function setRuleModule(variant, key, on) {
+    if (!ruleModulePrefs[variant]) ruleModulePrefs[variant] = {};
+    ruleModulePrefs[variant][key] = !!on;
+    try { localStorage.setItem(RULE_MOD_KEY, JSON.stringify(ruleModulePrefs)); } catch (e) {}
+  }
+  function escRuleAttr(t) {
+    return String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  }
 
-  // 把 variant.rules 里的「<span class="rn-h">小节标题</span>正文」拆成可折叠的规则卡片：
-  // 以后新增规则，只要继续按这个格式写一节，弹窗会自动多出一张折叠卡片。
-  function ruleSectionsHtml(raw) {
+  // 解析 variant.rules 为 [{t: 小节标题, b: 正文}]；夹江幺鸡把几段长规则拆成和模块一一对应的小节。
+  function ruleSectionItems(raw, variantKey) {
     var txt = String(raw || '').replace(/<span class="rn-h">[\s\S]*?<\/span>/, '').trim();
-    if (!txt) return '<div class="rule-empty">暂无规则说明</div>';
+    if (!txt) return [];
     var paras = txt.split(/<br\s*\/?>/i).map(function (x) { return x.trim(); }).filter(Boolean);
-    var out = '', idx = 0;
+    var items = [];
     paras.forEach(function (para) {
       var m = para.match(/^<b>([\s\S]*?)<\/b>\s*[：:]?\s*([\s\S]*)$/);
-      var title = m ? m[1] : ('规则 ' + (idx + 1));
-      var body = m ? m[2] : para;
-      out += '<details class="rule-sec"' + (idx === 0 ? ' open' : '') + '><summary><span class="rule-sec-t">' + title + '</span><span class="rule-sec-arrow">⌄</span></summary><div class="rule-sec-b">' + body + '</div></details>';
-      idx++;
+      items.push({ t: m ? m[1] : '说明', b: m ? m[2] : para });
     });
-    return out || '<div class="rule-empty">暂无规则说明</div>';
+    if (variantKey === 'jiajiang') {
+      var out = [];
+      items.forEach(function (it) {
+        if (it.t === '幺鸡 = 赖子' && it.b.indexOf('可用 1 张赖子') >= 0) {
+          var idx = it.b.indexOf('可用 1 张赖子');
+          var pre = it.b.slice(0, idx).replace(/[；;]\s*$/, '');
+          var fly = it.b.slice(idx).replace(/不计入缺门。\s*$/, '');
+          out.push({ t: '幺鸡 = 赖子', b: pre + '；不计入缺门。' });
+          out.push({ t: '飞碰 / 飞杠', b: fly });
+        } else if (it.t === '算分') {
+          out.push({ t: '算分', b: '胡牌得分 = 番型倍数 × 胡牌操作 × 另加番 × 底分；单局总分 = 胡牌得分 + 杠分。本演示底分 1；直杠由点杠者出 2 倍底分（2 分）；杠后补 1 张。' });
+          out.push({ t: '起胡门槛', b: '<b>不设起胡门槛</b>（任何成和牌形都能胡，不再要求 4 番）。' });
+          out.push({ t: '封顶', b: '<b>7 番（128 倍）封顶</b>。' });
+        } else if (it.t === '暗杠 / 补杠 / 抢杠胡') {
+          var ii = it.b.indexOf('；补杠牌可被抢杠胡');
+          if (ii >= 0) {
+            out.push({ t: '暗杠 / 补杠', b: it.b.slice(0, ii) + '。' });
+            out.push({ t: '抢杠胡', b: it.b.slice(ii + 1) });
+          } else out.push(it);
+        } else out.push(it);
+      });
+      items = out;
+    }
+    return items;
+  }
+
+  // 按开关刷新模块 chips、当前玩法标签、以及下方规则小节的显示 / 隐藏。
+  function refreshRuleModules() {
+    var mods = RULE_MODULES[currentVariant] || [];
+    var enabled = mods.filter(function (m) { return ruleModuleOn(currentVariant, m.key); });
+    if (els.ruleOptions) {
+      Array.prototype.forEach.call(els.ruleOptions.querySelectorAll('.ro-tag'), function (btn) {
+        var on = ruleModuleOn(currentVariant, btn.getAttribute('data-mod'));
+        btn.classList.toggle('off', !on);
+        btn.setAttribute('aria-checked', on ? 'true' : 'false');
+      });
+      var cnt = document.getElementById('ruleModuleCount');
+      if (cnt) cnt.textContent = '已启用 ' + enabled.length + ' / ' + mods.length;
+    }
+    if (els.ruleNotes) {
+      Array.prototype.forEach.call(els.ruleNotes.querySelectorAll('.rule-sec'), function (sec) {
+        var t = sec.getAttribute('data-sec');
+        var owners = mods.filter(function (m) { return m.secs.indexOf(t) >= 0; });
+        var show = !owners.length || owners.some(function (m) { return ruleModuleOn(currentVariant, m.key); });
+        sec.style.display = show ? '' : 'none';
+      });
+    }
+    if (els.ruleCurrentTags) {
+      var labels = enabled.map(function (m) { return m.label; });
+      els.ruleCurrentTags.innerHTML = labels.length
+        ? labels.slice(0, 5).map(function (t) { return '<span class="rm-tag">' + t + '</span>'; }).join('') + (labels.length > 5 ? '<span class="rm-tag rm-more">+' + (labels.length - 5) + ' 项</span>' : '')
+        : '<span class="rm-tag rm-more">规则模块全部关闭</span>';
+    }
   }
 
   function rebuildRuleUI() {
@@ -3100,15 +3199,36 @@ if (melds && melds.length) {
       els.ruleGrid.appendChild(card);
     });
     var meta = variantMeta(currentVariant);
-    var tags = RULE_TAGS[currentVariant] || (meta.sub ? meta.sub.split(' · ') : []);
+    var mods = RULE_MODULES[currentVariant] || [];
     if (els.ruleCurrentName) els.ruleCurrentName.textContent = meta.label;
-    if (els.ruleCurrentTags) els.ruleCurrentTags.innerHTML = tags.slice(0, 5).map(function (t) { return '<span class="rm-tag">' + t + '</span>'; }).join('') + (tags.length > 5 ? '<span class="rm-tag rm-more">+' + (tags.length - 5) + ' 项</span>' : '');
     if (els.ruleOptions) {
-      els.ruleOptions.innerHTML = '<div class="ro-head">规则模块 <span>当前启用 · 可按需扩展</span></div>' +
-        '<div class="ro-tags">' + tags.map(function (t) { return '<span class="ro-tag"><i></i>' + t + '</span>'; }).join('') + '</div>' +
-        '<div class="ro-note">新增玩法或可选规则（如门清、海底、换三张）会作为新的卡片 / 开关出现在这一栏。</div>';
+      els.ruleOptions.innerHTML = '<div class="ro-head">规则模块 <span id="ruleModuleCount"></span></div>' +
+        '<div class="ro-tags">' + mods.map(function (m) {
+          var on = ruleModuleOn(currentVariant, m.key);
+          return '<button type="button" role="switch" aria-checked="' + (on ? 'true' : 'false') + '" class="ro-tag' + (on ? '' : ' off') + '" data-mod="' + escRuleAttr(m.key) + '"><i></i>' + m.label + '</button>';
+        }).join('') + '</div>' +
+        '<div class="ro-note">点一下即可开 / 关：关闭后下方对应规则会收起；新增玩法 / 规则模块会出现在这一栏。</div>';
+      Array.prototype.forEach.call(els.ruleOptions.querySelectorAll('.ro-tag'), function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.preventDefault(); e.stopPropagation();
+          var key = btn.getAttribute('data-mod'), mod = null;
+          mods.forEach(function (m) { if (m.key === key) mod = m; });
+          if (!mod) return;
+          var on = !ruleModuleOn(currentVariant, key);
+          setRuleModule(currentVariant, key, on);
+          refreshRuleModules();
+          Sound.ui();
+          toast((on ? '已启用：' : '已关闭：') + mod.label + ' · 下方规则已同步');
+        });
+      });
     }
-    if (els.ruleNotes) els.ruleNotes.innerHTML = ruleSectionsHtml(meta.rules);
+    if (els.ruleNotes) {
+      var items = ruleSectionItems(meta.rules, currentVariant);
+      els.ruleNotes.innerHTML = items.length ? items.map(function (it) {
+        return '<details class="rule-sec" data-sec="' + escRuleAttr(it.t) + '"><summary><span class="rule-sec-t">' + it.t + '</span><span class="rule-sec-arrow">⌄</span></summary><div class="rule-sec-b">' + it.b + '</div></details>';
+      }).join('') : '<div class="rule-empty">暂无规则说明</div>';
+    }
+    refreshRuleModules();
   }
 
   function openRules() {
