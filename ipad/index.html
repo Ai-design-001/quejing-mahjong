@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#06110d" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="雀境麻将" />
+  <script>
+    // 只在 http(s) 下注入 manifest（file:// 读取 manifest 会被 CORS 拦截并报错）
+    if (/^https?:$/.test(location.protocol)) {
+      var ml = document.createElement('link'); ml.rel = 'manifest'; ml.href = 'manifest.webmanifest'; document.head.appendChild(ml);
+    }
+  </script>
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+  <title>雀境 · 麻将 3D 实时演示</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c2c23'/%3E%3Crect x='5' y='5' width='54' height='54' rx='11' fill='none' stroke='%23e8c27f' stroke-width='2'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='KaiTi,serif' font-size='38' fill='%23e8c27f'%3E雀%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl" aria-label="3D 麻将桌场景"></canvas>
+  <div class="ambient" aria-hidden="true"></div>
+
+  <header class="brand">
+    <div class="brand-seal" aria-hidden="true">雀</div>
+    <div class="brand-copy">
+      <h1>雀境<span>JADE TABLE</span></h1>
+      <p>麻将 · 全方位实时 3D 演示</p>
+    </div>
+  </header>
+
+  <div class="status glass" id="status">
+    <span class="variant-chip" id="variantLabel">推倒胡</span>
+    <i class="sep"></i>
+    <div class="status-item"><span class="status-k">局</span><b id="roundLabel">东 1 局</b></div>
+    <i class="sep"></i>
+    <div class="status-item"><span class="live-dot"></span><b id="turnLabel">东家 行牌</b></div>
+    <i class="sep"></i>
+    <div class="status-item"><span class="status-k">牌墙</span><b id="wallLabel">84</b></div>
+  </div>
+
+  <nav class="toolbar" aria-label="视角与显示控制">
+    <div class="seg" id="viewSeg">
+      <button type="button" data-view="wide" class="on">全景</button>
+      <button type="button" data-view="east">主位</button>
+      <button type="button" data-view="top">俯瞰</button>
+    </div>
+    <button type="button" id="orbitBtn" class="tool" title="镜头自动环绕">环绕</button>
+    <button type="button" id="godBtn" class="tool on" title="切换 明牌 / 暗牌">明牌</button>
+    <button type="button" id="soundBtn" class="tool" title="开关音效">音效</button>
+  </nav>
+
+  <div class="modebar glass" id="modebar" role="toolbar" aria-label="玩法与模式">
+    <div class="seg mode-seg" id="modeSeg">
+      <button type="button" data-mode="watch" class="on" title="四家 AI 自动对局（托管）">观战</button>
+      <button type="button" data-mode="manual" title="你坐东家，亲手出牌">上手</button>
+    </div>
+    <i class="msep"></i>
+    <button type="button" id="replayBtn" class="mode-btn" title="复盘当前牌局 / 导入牌谱">复盘</button>
+    <button type="button" id="streamBtn" class="mode-btn" title="直播模式：只保留牌桌与解说">直播</button>
+    <button type="button" id="teachBtn" class="mode-btn" title="教学提示：推荐牌金边高亮 + 讲解">教学</button>
+    <button type="button" id="ruleBtn" class="mode-btn" title="切换玩法 / 查看规则">规则</button>
+  </div>
+
+  <div class="hint" id="hint"><kbd>拖拽</kbd> 旋转<i>·</i><kbd>滚轮</kbd> 缩放<i>·</i><kbd>右键</kbd> 平移<i>·</i><kbd>点牌</kbd> 查看张数 / 概率 / AI 讲解<i>·</i><kbd>空格</kbd> 暂停</div>
+
+  <div class="dice-callout glass" id="diceCallout" hidden aria-live="polite"></div>
+
+  <aside class="analysis glass" id="analysis" aria-label="牌局分析">
+    <div class="panel-head">
+      <div class="ph-title"><span class="ph-icon">◈</span> 牌局分析</div>
+      <span class="ph-tag" id="godTag">明牌 · 实时</span>
+    </div>
+    <div class="preads" id="playerRows"></div>
+    <div class="advice" id="advice" role="button" tabindex="0" title="点击查看：进张哪些牌 · 能组成哪些牌型 · 幺鸡和牌组合">
+      <span class="advice-k">AI 建议</span>
+      <div class="advice-main">
+        <b id="adviceTile">—</b>
+        <span id="adviceSub">等待开局</span>
+      </div>
+      <span class="advice-more" id="adviceMore" hidden>进张 · 牌型 ›</span>
+    </div>
+    <div class="teach-tip" id="teachTip" hidden>
+      <span class="tt-k">教学</span>
+      <span class="tt-text" id="teachText"></span>
+    </div>
+  </aside>
+
+  <section class="transport glass" id="transport" aria-label="播放控制">
+    <button type="button" id="playBtn" class="tr-btn primary" title="暂停 / 继续（空格）">
+      <span class="ico" id="playIco">❚❚</span><span id="playTxt">暂停</span>
+    </button>
+    <button type="button" id="stepBtn" class="tr-btn" title="单步：走一步后暂停（S）">单步</button>
+    <div class="speedwrap" title="演示速度 0.25×–4×（键盘 [ 与 ]）">
+      <span class="speed-k">速度</span>
+      <input type="range" id="speedRange" min="0.25" max="4" step="0.25" value="1" aria-label="演示速度" />
+      <span class="speed-val" id="speedVal">1.0×</span>
+    </div>
+    <button type="button" id="nextBtn" class="tr-btn" title="立即开始下一局（N）">下一局</button>
+    <label class="auto"><input type="checkbox" id="autoChk" checked /><span>自动连播</span></label>
+  </section>
+
+  <aside class="feed glass" id="feedPanel" aria-label="实时解说">
+    <div class="panel-head">
+      <div class="ph-title"><span class="live-dot"></span> 实时解说</div>
+      <span class="ph-tag" id="eventCount">0</span>
+    </div>
+    <div class="feed-list" id="feed"></div>
+  </aside>
+
+  <section class="replaybar glass" id="replaybar" hidden aria-label="牌谱复盘">
+    <button type="button" id="replayExit" class="tr-btn">退出复盘</button>
+    <button type="button" id="replayPrev" class="tr-btn" title="上一步（←）">◀</button>
+    <button type="button" id="replayPlay" class="tr-btn primary" title="播放 / 暂停（空格）"><span class="ico" id="replayPlayIco">❚❚</span></button>
+    <button type="button" id="replayNext" class="tr-btn" title="下一步（→）">▶</button>
+    <input type="range" id="replayRange" min="0" max="0" value="0" step="1" aria-label="复盘进度" />
+    <span class="replay-step" id="replayStep">0 / 0</span>
+    <span class="replay-speed">速度 <input type="range" id="replaySpeedRange" min="0.25" max="4" step="0.25" value="1" aria-label="复盘速度" /><b id="replaySpeedVal">1.0×</b></span>
+    <select id="replaySample" class="mini-select" title="载入示例牌谱">
+      <option value="">示例牌谱…</option>
+      <option value="tuidaohu">推倒胡 · 清一色</option>
+      <option value="xuezhan">四川 · 血战到底</option>
+      <option value="xueliu">四川 · 血流成河</option>
+      <option value="jiajiang">夹江 · 幺鸡</option>
+    </select>
+    <button type="button" id="replayImportBtn" class="tr-btn">导入</button>
+    <button type="button" id="replayExportBtn" class="tr-btn">导出</button>
+    <input type="file" id="replayFile" accept=".json,application/json" hidden />
+    <div class="replay-caption" id="replayCaption">复盘 · 第 0 步</div>
+  </section>
+
+  <section class="decisionbar glass" id="decisionBar" hidden aria-label="你的操作">
+    <div class="dec-info">
+      <span class="dec-kicker" id="decKicker">轮到你</span>
+      <div class="dec-text" id="decText"></div>
+      <button type="button" class="dec-ai" id="decAi" hidden></button>
+    </div>
+    <div class="dec-actions" id="decActions"></div>
+  </section>
+
+  <aside class="inspector glass" id="inspector" hidden aria-label="牌张详情">
+    <div class="ins-head">
+      <div class="ins-title"><span class="ins-tile tn" id="insTile">—</span><span class="ins-zone" id="insZone"></span></div>
+      <button type="button" class="ins-close" id="insClose" aria-label="关闭">✕</button>
+    </div>
+    <div class="ins-remain" id="insRemain"></div>
+    <div class="ins-stats" id="insStats"></div>
+    <button type="button" class="ins-more" id="insMore" hidden>这数据是怎么算的？ <span>查看详情 ›</span></button>
+    <div class="ins-why" id="insWhy"></div>
+    <div class="ins-actions" id="insActions"></div>
+  </aside>
+
+  <div class="result-layer" id="resultLayer" hidden>
+    <div class="result-card glass" id="resultCard" role="dialog" aria-label="本局结果">
+      <div class="result-kicker" id="resKicker">本局结束</div>
+      <div class="result-title" id="resTitle">东家 自摸</div>
+      <div class="result-tile" id="resTile">五万</div>
+      <div class="result-patterns" id="resPatterns"></div>
+      <div class="result-fan"><span>合计</span><b id="resFan">8</b><span>番</span></div>
+      <div class="result-wins" id="resWins"></div>
+      <div class="result-deltas" id="resDeltas"></div>
+      <div class="result-detail" id="resDetail"></div>
+      <div class="result-foot">
+        <span id="resNext">下一局即将开始…</span>
+        <button type="button" id="resNextBtn" class="tr-btn primary">立即下一局</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-layer" id="dingqueModal" hidden>
+    <div class="modal-card glass dq-card" role="dialog" aria-label="定缺">
+      <div class="modal-kicker">定缺 · 四川麻将</div>
+      <div class="modal-title">选择你要缺的一门</div>
+      <p class="modal-note">定缺后必须先打光缺门牌；和牌时手里不能有缺门牌（夹江幺鸡不计入缺门）。</p>
+      <div class="dq-options" id="dqOptions"></div>
+      <div class="modal-foot">点击选出缺门 · 选错也没关系，AI 会记住你的选择</div>
+    </div>
+  </div>
+
+  <div class="modal-layer" id="rulesModal" hidden>
+    <div class="modal-card glass rules-card" role="dialog" aria-label="玩法规则">
+      <div class="modal-head">
+        <div>
+          <div class="modal-kicker">玩法与计分</div>
+          <div class="modal-title">选择规则</div>
+        </div>
+        <button type="button" class="modal-x" id="rulesClose" aria-label="关闭">✕</button>
+      </div>
+      <div class="rule-grid" id="ruleGrid"></div>
+      <div class="rule-notes" id="ruleNotes"></div>
+      <div class="modal-foot">切换玩法会以新规则重开一局（分数重新开始）。本地打法差异较多，本演示的约定都写在上面。</div>
+    </div>
+  </div>
+
+  <div class="modal-layer" id="detailModal" hidden>
+    <div class="modal-card glass detail-card" role="dialog" aria-label="数据是怎么算出来的">
+      <div class="modal-head">
+        <div>
+          <div class="modal-kicker">数据是怎么算出来的</div>
+          <div class="modal-title" id="detailTitle">数据详情</div>
+        </div>
+        <button type="button" class="modal-x" id="detailClose" aria-label="关闭">✕</button>
+      </div>
+      <div class="detail-body" id="detailBody"></div>
+    </div>
+  </div>
+
+  <div class="modal-layer" id="shapeModal" hidden>
+    <div class="modal-card glass shape-card" role="dialog" aria-label="进张与牌型">
+      <div class="modal-head">
+        <div>
+          <div class="modal-kicker" id="shapeKicker">进张 · 和牌组合 · 牌型</div>
+          <div class="modal-title" id="shapeTitle">进张与牌型</div>
+        </div>
+        <button type="button" class="modal-x" id="shapeClose" aria-label="关闭">✕</button>
+      </div>
+      <div class="shape-body" id="shapeBody"></div>
+    </div>
+  </div>
+
+  <div class="streambar" id="streamBar" hidden>
+    <div class="stream-brand"><span class="sb-seal">雀</span><span class="sb-name">雀境 · 麻将 3D</span></div>
+    <div class="stream-comment" id="streamComment">…</div>
+    <div class="stream-scores" id="streamScores"></div>
+    <button type="button" id="streamExit" class="tr-btn">退出直播</button>
+  </div>
+
+  <div class="livebar glass" id="livebar" hidden>
+    <span class="live-dot"></span>
+    <b class="lb-title">实时接入</b>
+    <span class="lb-status" id="liveStatus">等待牌局…</span>
+    <span class="lb-count" id="liveCount">0 条事件</span>
+    <button type="button" id="liveExit" class="tr-btn">退出接入</button>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="loading" id="loading">
+    <div class="loading-seal">雀</div>
+    <div class="loading-title">雀境</div>
+    <div class="loading-text">摆桌 · 洗牌 · 入座</div>
+    <div class="loading-bar"><i></i></div>
+  </div>
+</div>
+
+<script src="js/vendor/three.min.js"></script>
+<script src="js/vendor/OrbitControls.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/sichuan-engine.js"></script>
+<script src="js/tiles-data.js"></script>
+<script src="js/tile-art.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/replays-data.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/app.js"></script>
+<script>
+  // PWA：通过 http(s) 访问时启用离线缓存（file:// 下不注册，不影响直接打开）
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  }
+</script>
+</body>
+</html>
