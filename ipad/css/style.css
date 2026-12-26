@@ -2262,3 +2262,52 @@ body.streaming .streambar {
 /* 四版本下载入口（规则书页脚） */
 .rules-dl { color: var(--gold-strong); text-decoration: none; border-bottom: 1px dashed rgba(232, 194, 127, 0.4); margin-left: 4px; white-space: nowrap; }
 .rules-dl:hover { color: #fff1cd; border-bottom-color: var(--gold); }
+
+/* ============================================================
+   v5.11：手机横屏「进张与牌型 / 和牌组合」改为单列全宽纵向滚动
+   - 不再两两并排（2×2 容易裁右列 / 错位）；所有和牌组一张一张铺满，牌行按宽度 JS 自适应
+   - 只要横屏且宽 ≤1000（不再卡 max-height:540，覆盖 938×545 这类视口）；全屏 + 安全区避开刘海
+   - 横屏不做自动 zoom，正常字号，内容全部靠上下滑动查看
+   ============================================================ */
+@media (orientation: landscape) and (max-width: 1000px) {
+  #shapeModal { padding: 0; }
+  #shapeModal .shape-card {
+    width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0;
+    border-radius: 0; border: none; animation: none;
+    padding: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  #shapeModal .modal-head { flex: none; align-items: center; gap: 8px; }
+  #shapeModal .modal-kicker { font-size: 8px; letter-spacing: 2px; margin-bottom: 2px; }
+  #shapeModal .modal-title { font-size: 19px; letter-spacing: .5px; line-height: 1.2; }
+  #shapeModal .modal-x { width: 30px; height: 30px; font-size: 12px; }
+  #shapeModal .shape-body {
+    flex: 1 1 auto; min-height: 0; margin-top: 2px; padding: 0 2px 8px;
+    overflow-y: auto !important; overflow-x: hidden !important;
+    overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    font-size: 10.5px; line-height: 1.55;
+  }
+  #shapeModal .shp-sec { padding: 6px 7px; margin-bottom: 5px; border-radius: 9px; }
+  #shapeModal .shp-h { font-size: 11px; margin-bottom: 3px; }
+  #shapeModal .shp-h .shp-sub { font-size: 8.5px; margin-left: 4px; }
+  #shapeModal .shp-win { width: 100%; min-width: 0; box-sizing: border-box; margin: 5px 0; padding: 5px 6px; border-radius: 8px; overflow: hidden; }
+  #shapeModal .shp-win-head { gap: 4px 7px; margin-bottom: 1px; }
+  #shapeModal .shp-win-title { font-size: 9.5px; }
+  #shapeModal .shp-path { font-size: 8.5px; }
+  #shapeModal .shp-path .tn { font-size: 10px; }
+  /* 取消横屏两列：每个和牌组一条一条单列 */
+  #shapeModal .shp-wins { display: block !important; width: 100% !important; max-width: 100% !important; }
+  #shapeModal .shp-wins > .shp-win { width: 100% !important; margin: 5px 0 !important; }
+  #shapeModal .shp-combos { display: flex !important; flex-direction: column !important; gap: 3px !important; margin-top: 2px; }
+  #shapeModal .shp-combo { display: flex !important; flex-direction: column !important; align-items: flex-start !important; padding: 3px 4px; gap: 3px; border-radius: 7px; }
+  #shapeModal .shp-combo .c-label { width: 100%; white-space: normal; font-size: 8.5px; }
+  #shapeModal .shp-combo .c-note { font-size: 8px; }
+  #shapeModal .shp-tiles { max-width: 100%; padding: 1px 0 6px; gap: 2px; }
+  #shapeModal .shp-combo .shp-tiles { width: 100% !important; max-width: 100% !important; overflow-x: hidden !important; flex-wrap: nowrap !important; align-items: flex-end; }
+  #shapeModal .mj3tile { flex: none; }
+  #shapeModal .mj3tile .mjtag { bottom: -7px; font-size: 6.5px; padding: 0 2px; }
+  #shapeModal .shp-note { font-size: 8.5px; line-height: 1.45; margin-top: 4px; }
+  #shapeModal .shp-empty { font-size: 10px; padding: 6px 8px; }
+  #shapeModal .shp-summary { gap: 4px; margin: 3px 0 5px; }
+  #shapeModal .shp-tag { font-size: 8.5px; padding: 1px 5px; }
+}

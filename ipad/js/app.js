@@ -1290,25 +1290,17 @@ if (variant === 'jiajiang' && info && info.rec) txt += ' 幺鸡可当任意牌�
   }
 
   function applyShapePager(body) {
-    // v5.6：手机端不分页；所有和牌组合都在同一列表里，可上下滑动 / 滚轮查看。
-    // 这里只做两件事：拆掉旧包装；横屏手机把和牌组合两两并排（不隐藏任何一组，减少滚动高度）。
-    var isPhone = (window.innerWidth <= 600 && window.innerHeight > window.innerWidth) ||
-      (window.innerHeight <= 540 && window.innerWidth <= 1000);
-    var landscape = window.innerWidth > window.innerHeight;
+    // v5.11：手机横屏也不再两两并排——单列全宽、每张牌自适应列宽，内容全部可见、上下滑动 /
+    // 滚轮查看。这里只清理旧版 .shp-wins / .shp-pager 包装并确保所有和牌组都显示。
     Array.prototype.forEach.call(body.querySelectorAll('.shp-wins'), function (w) {
       var par = w.parentNode;
       while (w.firstChild) par.insertBefore(w.firstChild, w);
       par.removeChild(w);
     });
     Array.prototype.forEach.call(body.querySelectorAll('.shp-pager'), function (p) { p.remove(); });
-    var wins = Array.prototype.slice.call(body.querySelectorAll('.shp-win'));
-    if (!wins.length) return;
-    wins.forEach(function (w) { w.style.display = ''; });
-    if (isPhone && landscape && wins.length >= 2 && wins.every(function (w) { return w.parentElement === wins[0].parentElement; })) {
-      var wrap = document.createElement('div'); wrap.className = 'shp-wins';
-      wins[0].parentElement.insertBefore(wrap, wins[0]);
-      wins.forEach(function (w) { wrap.appendChild(w); });
-    }
+    Array.prototype.forEach.call(body.querySelectorAll('.shp-win'), function (w) {
+      if (w.style.display === 'none' || w.style.display === '') w.style.display = 'block';
+    });
   }
 
   function fitShapeModal() {
@@ -1319,10 +1311,16 @@ if (variant === 'jiajiang' && info && info.rec) txt += ' 幺鸡可当任意牌�
     body.style.overflowY = '';
     applyShapePager(body);
     fitShapeTiles(body);
-    var phone = (window.innerWidth <= 600 && window.innerHeight > window.innerWidth) ||
-      (window.innerHeight <= 540 && window.innerWidth <= 1000);
+    var ww = window.innerWidth, hh = window.innerHeight;
+    var phone = (ww <= 600 && hh > ww) || (ww <= 1000 && ww > hh);
     if (!phone) return;
-    // 等一帧让 tile 缩放后的布局稳定
+    // v5.11：手机横屏：单列全宽 + 正常字号，全部内容靠上下滑动查看；不做自动 zoom，避免缩放造成裁切 / 错位
+    if (ww > hh) {
+      body.style.zoom = '';
+      body.style.overflowY = 'auto';
+      return;
+    }
+    // 竖屏：等一帧让 tile 缩放后的布局稳定
     var avail = body.clientHeight;
     var natural = body.scrollHeight;
     if (natural > avail + 2) {
