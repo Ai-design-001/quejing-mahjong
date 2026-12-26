@@ -1810,3 +1810,13 @@ body { background-color: #06110d; overscroll-behavior: none; }
     max-width: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px);
   }
 }
+
+/* v5.7：碰 / 杠 / 胡 / 过「对比」弹窗里的每一行都可直接点选执行 */
+.claim-row.clickable { cursor: pointer; }
+.claim-row.clickable:hover,
+.claim-row.clickable:active { border-color: rgba(232, 194, 127, 0.55); background: rgba(232, 194, 127, 0.09); }
+.claim-row .claim-pick { margin-left: auto; flex: none; font-size: 9px; color: var(--gold-strong); white-space: nowrap; opacity: .85; }
+.claim-row.clickable:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+@media (orientation: portrait) and (max-width: 600px), (orientation: landscape) and (max-height: 540px) and (max-width: 1000px) {
+  #shapeModal .claim-row .claim-pick { font-size: 8.5px; }
+}

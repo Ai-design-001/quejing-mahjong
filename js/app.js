@@ -1880,8 +1880,11 @@ if (melds && melds.length) {
     var rows = '';
     function addRow(action, title, detail) {
       var isRec = claimSame(action, rec);
-      rows += '<div class="claim-row' + (isRec ? ' rec' : '') + '"><div class="claim-row-h"><span class="claim-opt">' + title + '</span>' +
-        (isRec ? '<span class="claim-best">AI 建议 · 最优</span>' : '') + '</div><div class="claim-row-m">' + detail + '</div></div>';
+      var act = encodeURIComponent(JSON.stringify(action));
+      rows += '<div class="claim-row clickable' + (isRec ? ' rec' : '') + '" role="button" tabindex="0" data-claim-act="' + act + '" title="点这里选择这一项">' +
+        '<div class="claim-row-h"><span class="claim-opt">' + title + '</span>' +
+        (isRec ? '<span class="claim-best">AI 建议 · 最优</span>' : '') +
+        '<span class="claim-pick">点此选择 ›</span></div><div class="claim-row-m">' + detail + '</div></div>';
     }
     if (opt.canWin) {
       var hd = '直接和牌（点炮）' + (huSc ? ' · ' + patChipsHtml(huSc) : '') + '<br><span class="claim-pass-hint">AI 策略：能胡必胡，把确定的和牌拿到手；自摸/杠开/海底等操作倍数另算。</span>';
@@ -1949,7 +1952,7 @@ if (melds && melds.length) {
       '<div class="shp-p">可选：' + avail.join(' / ') + ' · 当前 <b>' + claimMetricText(before) + '</b></div></div>';
     h += '<div class="shp-sec claim-ai-box"><div class="claim-ai-k">AI 建议 · 最优解</div><div class="claim-ai-v">' + recLabel + '</div><div class="claim-ai-r">' + reason + '</div>' +
       '<span class="claim-ai-note">AI 只看当前向听 / 进张 / 番数潜力与响应规则，不读对手暗手、不做防守；牌局瞬息万变，仅供参考。</span></div>';
-    h += '<div class="shp-sec"><div class="shp-h">② 各选项对比 <span class="shp-sub">亮金 = AI 推荐；其他为引擎估算</span></div><div class="claim-rows">' + rows + '</div></div>';
+    h += '<div class="shp-sec"><div class="shp-h">② 各选项对比 <span class="shp-sub">亮金 = AI 推荐；点任意一行直接选择 / 执行</span></div><div class="claim-rows">' + rows + '</div></div>';
     els.shapeKicker.textContent = '碰 / 杠 / 胡 / 过 · AI 建议对比';
     els.shapeTitle.innerHTML = '这一步怎么走？ · ' + windName(q) + ' · ' + windName(from) + ' 打出 ' + tileHtml(tile);
     els.shapeBody.innerHTML = h;
@@ -3308,6 +3311,30 @@ if (melds && melds.length) {
 
     buildRows();
     bindUI();
+    if (els.shapeBody) {
+      function pickClaimRow(row) {
+        if (!row || !pendingDecision || pendingDecision.ev.kind !== 'claim') return false;
+        var act = row.getAttribute('data-claim-act'); if (!act) return false;
+        var action;
+        try { action = JSON.parse(decodeURIComponent(act)); } catch (e) { return false; }
+        Sound.ui();
+        finishDecision(action);
+        return true;
+      }
+      els.shapeBody.addEventListener('click', function (e) {
+        var row = e.target && e.target.closest ? e.target.closest('.claim-row[data-claim-act]') : null;
+        if (!row) return;
+        e.preventDefault(); e.stopPropagation();
+        pickClaimRow(row);
+      });
+      els.shapeBody.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        var row = e.target && e.target.closest ? e.target.closest('.claim-row[data-claim-act]') : null;
+        if (!row) return;
+        e.preventDefault(); e.stopPropagation();
+        pickClaimRow(row);
+      });
+    }
     var analysisToggleBtn = document.getElementById('analysisToggle');
     if (analysisToggleBtn) analysisToggleBtn.addEventListener('click', function (e) {
       e.preventDefault(); e.stopPropagation();
