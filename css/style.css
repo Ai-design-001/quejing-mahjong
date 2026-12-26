@@ -2128,3 +2128,137 @@ body.streaming .streambar {
   .transport .auto { padding: 0 1px; gap: 3px; font-size: 9px; }
   .transport .auto input { width: 12px; height: 12px; }
 }
+
+/* ============================================================
+   v5.10：竖屏播放条间距/速度条加宽；横屏牌型两列不溢出；
+   横屏轮到你：面板固定不挪、决策条固定居中、分析与解说可收起、
+   点牌详情浮层固定在中间空隙。
+   ============================================================ */
+
+/* 横屏和牌组合：两列都用 minmax(0,1fr)，列宽不再被牌行最小内容撑开（修右列被裁） */
+#shapeModal .shape-body { overflow-x: hidden; }
+#shapeModal .shp-wins {
+  width: 100%; max-width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#shapeModal .shp-wins > * { min-width: 0; }
+#shapeModal .shp-wins .shp-win { min-width: 0; overflow: hidden; }
+#shapeModal .shp-wins .shp-combos { min-width: 0; }
+
+/* 竖屏播放条：按钮文字间距拉开，速度条拉长（flex 占满剩余宽度） */
+@media (orientation: portrait) and (max-width: 600px) {
+  .transport { gap: 6px; padding: 0 10px; }
+  .transport .tr-btn { padding: 0 10px; font-size: 10.5px; letter-spacing: .4px; }
+  .transport #playBtn { min-width: 60px; }
+  .transport .speedwrap { flex: 1 1 auto; min-width: 0; padding: 0 6px; gap: 5px; }
+  .transport #speedRange { flex: 1 1 auto; width: auto; min-width: 38px; }
+  .transport .speed-val { width: 26px; flex: none; }
+  .transport .auto { gap: 5px; font-size: 10px; padding: 0 2px; }
+  .transport .auto input { width: 13px; height: 13px; }
+}
+@media (orientation: portrait) and (max-width: 360px) {
+  .transport { gap: 4px; padding: 0 7px; }
+  .transport .tr-btn { padding: 0 7px; font-size: 9.5px; letter-spacing: .2px; }
+  .transport #playBtn { min-width: 52px; }
+  .transport .speedwrap { padding: 0 4px; gap: 3px; }
+  .transport #speedRange { min-width: 26px; }
+  .transport .speed-val { width: 23px; font-size: 9px; }
+  .transport .auto { gap: 3px; font-size: 8.5px; padding: 0 1px; }
+  .transport .auto input { width: 12px; height: 12px; }
+}
+
+/* ============ 横屏手机：分析 / 解说固定在角落，决策条固定在中间，不互相遮挡 ============ */
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 1000px) {
+  body { --ls-aw: 210px; --ls-fw: 200px; --ls-gap: 8px; --ls-caw: 104px; --ls-cfw: 104px; }
+  body.awaiting.analysis-collapsed { --ls-aw: var(--ls-caw); }
+  body.awaiting.feed-collapsed { --ls-fw: var(--ls-cfw); }
+
+  /* 可收起按钮：和竖屏一样有 ▾ 圆按钮 */
+  .analysis-toggle, .feed-toggle {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; margin-left: auto; flex: none;
+    border-radius: 50%; border: 1px solid rgba(232, 194, 127, 0.28);
+    background: rgba(255, 255, 255, 0.055); color: var(--gold-strong);
+    font-size: 10px; line-height: 1; cursor: pointer; padding: 0;
+  }
+  .analysis-toggle .at-chev, .feed-toggle .ft-chev { display: block; transition: transform .18s ease; }
+  body.analysis-collapsed .analysis-toggle .at-chev { transform: rotate(-90deg); }
+  body.feed-collapsed .feed-toggle .ft-chev { transform: rotate(-90deg); }
+
+  /* 收起成左下 / 右下小胶囊 */
+  body.analysis-collapsed .analysis {
+    width: var(--ls-aw); max-width: none; padding: 4px 6px 4px 8px; border-radius: 999px;
+    overflow: visible; max-height: none;
+  }
+  body.analysis-collapsed .analysis .panel-head { margin: 0; padding: 0; gap: 5px; }
+  body.analysis-collapsed .analysis .ph-title { font-size: 9.5px; letter-spacing: .3px; }
+  body.analysis-collapsed .analysis .ph-icon { font-size: 9.5px; }
+  body.analysis-collapsed .analysis .ph-tag,
+  body.analysis-collapsed .analysis .preads,
+  body.analysis-collapsed .analysis .advice,
+  body.analysis-collapsed .analysis .teach-tip { display: none !important; }
+  body.analysis-collapsed .analysis .analysis-toggle { width: 22px; height: 22px; }
+  body.feed-collapsed .feed {
+    width: var(--ls-fw); height: auto; padding: 4px 6px 4px 8px; border-radius: 999px;
+    overflow: visible;
+  }
+  body.feed-collapsed .feed .panel-head { margin: 0; padding: 0; gap: 5px; }
+  body.feed-collapsed .feed .ph-title { font-size: 9.5px; letter-spacing: .3px; }
+  body.feed-collapsed .feed .ph-tag,
+  body.feed-collapsed .feed .feed-list { display: none !important; }
+  body.feed-collapsed .feed .feed-toggle { width: 22px; height: 22px; }
+
+  /* 轮到你：分析与解说留在原位（不再上移）；决策条固定在两者中间的空隙 */
+  body.awaiting .analysis, body.awaiting .feed { bottom: var(--ls-b); }
+  body.awaiting .decisionbar {
+    left: calc(var(--ls-l) + var(--ls-aw) + var(--ls-gap));
+    right: calc(var(--ls-r) + var(--ls-fw) + var(--ls-gap));
+    transform: none; width: auto; max-width: none;
+    bottom: var(--ls-b); padding: 5px 6px; gap: 4px;
+    justify-content: center;
+  }
+  body.awaiting .decisionbar .dec-info { min-width: 0; max-width: 100%; }
+  body.awaiting .decisionbar .dec-text { font-size: 10px; line-height: 1.35; }
+  body.awaiting .decisionbar .dec-btn { height: 27px; padding: 0 8px; font-size: 9.5px; }
+  body.awaiting .decisionbar .dec-btn.tilebtn { height: 26px; padding: 0 6px; }
+
+  /* 点牌详情：固定在同样中间空隙里；轮到你时贴在决策条上方，不再压在右侧解说上 */
+  .inspector {
+    left: calc(var(--ls-l) + var(--ls-aw) + var(--ls-gap));
+    right: calc(var(--ls-r) + var(--ls-fw) + var(--ls-gap));
+    width: auto; max-width: none;
+    top: calc(var(--ls-t) + 66px); bottom: auto;
+    max-height: calc(100dvh - 98px);
+    z-index: 40;
+  }
+  body.awaiting .inspector {
+    top: auto;
+    bottom: calc(var(--dec-h, 78px) + var(--ls-b) + 10px);
+    max-height: calc(100dvh - var(--dec-h, 78px) - 96px);
+  }
+
+}
+
+/* 更小横屏：按原有面板宽度同步收缩中间空隙（独立 media，避免嵌套） */
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 720px) {
+  body { --ls-aw: 164px; --ls-fw: 150px; --ls-caw: 96px; --ls-cfw: 96px; }
+}
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 600px) {
+  body { --ls-aw: 140px; --ls-fw: 112px; --ls-caw: 88px; --ls-cfw: 88px; }
+}
+
+/* 竖屏手机：点牌详情占用面板位置，打开时暂时隐藏分析/解说，不叠在一起；轮到你时贴在决策条上方 */
+@media (orientation: portrait) and (max-width: 600px) {
+  body.inspecting .analysis,
+  body.inspecting .feed { display: none !important; }
+  .inspector {
+    left: max(6px, env(safe-area-inset-left)); right: max(6px, env(safe-area-inset-right));
+    width: auto; max-width: none; bottom: calc(68px + env(safe-area-inset-bottom));
+    z-index: 48; max-height: calc(100dvh - 200px);
+  }
+  body.awaiting .inspector { bottom: calc(var(--dec-h, 100px) + 16px + env(safe-area-inset-bottom)); }
+}
+
+/* 四版本下载入口（规则书页脚） */
+.rules-dl { color: var(--gold-strong); text-decoration: none; border-bottom: 1px dashed rgba(232, 194, 127, 0.4); margin-left: 4px; white-space: nowrap; }
+.rules-dl:hover { color: #fff1cd; border-bottom-color: var(--gold); }

@@ -920,6 +920,7 @@ if (variant === 'jiajiang' && info && info.rec) txt += ' 幺鸡可当任意牌�
   }
 
   function clearInspector() {
+    document.body.classList.remove('inspecting');
     inspect.active = false;
     inspect.sel = null;
     inspect.ctx = null;
@@ -933,6 +934,7 @@ if (variant === 'jiajiang' && info && info.rec) txt += ' 幺鸡可当任意牌�
 
   function showInspector(info) {
     if (!info) return;
+    document.body.classList.add('inspecting');
     if (info.hidden) {
       inspect.active = true;
       inspect.sel = { hidden: true, seat: info.seat, zone: info.zone };
