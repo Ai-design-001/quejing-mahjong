@@ -101,7 +101,7 @@ jiajiang: {
   '<b>算分</b>：胡牌得分 = 番型倍数 × 胡牌操作 × 另加番 × 底分；单局总分 = 胡牌得分 + 杠分。本演示底分 1：<b>不设起胡门槛</b>（任何成和牌形都能胡，不再要求 4 番）、<b>7 番（128 倍）封顶</b>；直杠由点杠者出 2 倍底分（2 分）；杠后补 1 张。<br>' +
   '<b>暗杠 / 补杠 / 抢杠胡</b>：手牌 4 张同牌自动暗杠（其余未胡每家出 2 分）；碰后可补杠（其余未胡每家出 1 分，牌墙补 1 张）；补杠牌可被抢杠胡（×2）；被抢则补杠不成立，按弃牌处理。<br>' +
   '<b>一炮多响</b>：一张弃牌可同时多家和牌（抢杠也可多响），按座次依次结算。<br>' +
-  '<b>飞杠换回</b>：飞杠后摸到飞杠的那张牌，自动把杠里的幺鸡换回手牌。<br>' +
+  '<b>飞杠换回</b>：飞杠后摸到飞杠的那张牌，自动把杠里的幺鸡换回手牌；摸到的牌留在杠上（桌面副露）。<br>' +
   '<b>3/4 鸡喜钱</b>：和牌时手中有 3 个幺鸡，其余每家 +16 喜分；4 个幺鸡每家 +32 喜分（提前和牌的也要给）。<br>' +
   '<b>自由桌</b>：单次胡牌得分不超过自己的当前分数（当前分数 >0 时生效）；单局总分 = 胡牌得分 + 杠分。<br>' +
   '<b>大 / 小相公</b>：多牌 = 大相公赔满（每家封顶 128 分）；少牌 = 小相公赔叫（每个听牌者 16 分）。'
@@ -1246,6 +1246,140 @@ if (variant === 'jiajiang' && info && info.rec) txt += ' 幺鸡可当任意牌�
       } catch (e) { console.error(e); }
     });
   }
+  /* v5.5：和牌组合 / 牌型弹窗自适应 —— 每排牌按卡宽自动缩小；手机端内容超高时自动缩放适配 */
+  function fitShapeTiles(root) {
+    if (!root) return;
+    Array.prototype.forEach.call(root.querySelectorAll('.shp-tiles'), function (row) {
+      if (!row.offsetParent) return;
+      var kids = Array.prototype.slice.call(row.children);
+      if (!kids.length) return;
+      var items = [];
+      kids.forEach(function (c) {
+        var t = c.classList && c.classList.contains('mj3tile') ? c : c.querySelector && c.querySelector('.mj3tile');
+        if (!t) return;
+        t.style.width = ''; t.style.height = ''; t.style.marginLeft = ''; t.style.marginRight = '';
+        var cs = getComputedStyle(t);
+        items.push({ t: t, slot: c, w: t.offsetWidth, h: t.offsetHeight, ml: parseFloat(cs.marginLeft) || 0, mr: parseFloat(cs.marginRight) || 0 });
+      });
+      if (!items.length) return;
+      var rcs = getComputedStyle(row);
+      var padL = parseFloat(rcs.paddingLeft) || 0, padR = parseFloat(rcs.paddingRight) || 0;
+      var gap = parseFloat(rcs.columnGap || rcs.gap) || 0;
+      var avail = row.clientWidth - padL - padR;
+      var parentW = row.parentElement ? row.parentElement.clientWidth : avail;
+      if (parentW > 0) avail = Math.min(avail, parentW - 2);
+      var sumW = 0, sumM = 0;
+      items.forEach(function (it) { sumW += it.w; sumM += it.ml + it.mr; });
+      var total = sumW + sumM + gap * (items.length - 1);
+      if (total > avail + 0.75 && sumW > 0) {
+        var k = Math.max(0.35, (avail - sumM - gap * (items.length - 1)) / sumW);
+        if (k < 1) {
+          items.forEach(function (it) {
+            it.t.style.width = Math.max(8, it.w * k).toFixed(2) + 'px';
+            it.t.style.height = Math.max(11, it.h * k).toFixed(2) + 'px';
+            if (it.ml > 0) it.t.style.marginLeft = Math.max(1, it.ml * k).toFixed(2) + 'px';
+            if (it.mr > 0) it.t.style.marginRight = Math.max(1, it.mr * k).toFixed(2) + 'px';
+          });
+        }
+      }
+      row.scrollLeft = 0;
+    });
+  }
+
+  function applyShapePager(body) {
+    // 横屏 / 竖屏手机：和牌组合多时分页（每页 4 组），每页自适应大小，不靠上下拖动
+    var isPhone = (window.innerWidth <= 600 && window.innerHeight > window.innerWidth) ||
+      (window.innerHeight <= 540 && window.innerWidth <= 1000);
+    var landscape = window.innerWidth > window.innerHeight;
+    // 拆掉上次的 .shp-wins 包装（避免重复包裹 / 分页后错位）
+    Array.prototype.forEach.call(body.querySelectorAll('.shp-wins'), function (w) {
+      var par = w.parentNode;
+      while (w.firstChild) par.insertBefore(w.firstChild, w);
+      par.removeChild(w);
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('.shp-pager'), function (p) { p.remove(); });
+    var wins = Array.prototype.slice.call(body.querySelectorAll('.shp-win'));
+    if (!wins.length) return;
+    // 典型听牌（总替代组合 ≤12）永远一页显示；一向听等超多组合（可能几十组）才分页：
+    //   竖屏每页最多 4 个和牌块 / 8 个替代组合；横屏每页最多 2 个块 / 4 个组合，保证每页都能自适应放大到可读。
+    var totalCombos = 0;
+    wins.forEach(function (w) { totalCombos += (w.querySelectorAll('.shp-combo').length || 1); });
+    var heavy = isPhone && totalCombos > 12;
+    var maxW = heavy ? (landscape ? 2 : 4) : 999;
+    var maxC = heavy ? (landscape ? 4 : 8) : 9999;
+    var ranges = [], st0 = 0;
+    while (st0 < wins.length) {
+      var en = st0, combos = 0;
+      while (en < wins.length && (en - st0) < maxW) {
+        var cn = wins[en].querySelectorAll('.shp-combo').length || 1;
+        if (en > st0 && combos + cn > maxC) break;
+        combos += cn; en++;
+      }
+      ranges.push([st0, en]); st0 = en;
+    }
+    var pages = isPhone ? ranges.length : 1;
+    var page = parseInt(els.shapeModal.dataset.shapePage || '1', 10) || 1;
+    page = Math.max(1, Math.min(pages, page));
+    els.shapeModal.dataset.shapePage = String(page);
+    var from0 = isPhone ? ranges[page - 1][0] : 0;
+    var to0 = isPhone ? ranges[page - 1][1] : wins.length;
+    wins.forEach(function (w, i) { w.style.display = (isPhone && (i < from0 || i >= to0)) ? 'none' : ''; });
+    if (isPhone && pages > 1) {
+      var sec = wins[0].parentElement;
+      var pager = document.createElement('div'); pager.className = 'shp-pager';
+      pager.innerHTML = '<button type="button" class="shp-pager-btn" data-pg="prev"' + (page <= 1 ? ' disabled' : '') + '>‹ 上一页</button>' +
+        '<span class="shp-pager-info">和牌组合 ' + (from0 + 1) + '–' + to0 + ' / 共 ' + wins.length + ' 组 · 第 ' + page + ' / ' + pages + ' 页</span>' +
+        '<button type="button" class="shp-pager-btn" data-pg="next"' + (page >= pages ? ' disabled' : '') + '>下一页 ›</button>';
+      sec.appendChild(pager);
+    }
+    if (isPhone && landscape) {
+      var vis = wins.filter(function (w) { return w.style.display !== 'none'; });
+      if (vis.length >= 2 && vis.every(function (w) { return w.parentElement === vis[0].parentElement; })) {
+        var wrap = document.createElement('div'); wrap.className = 'shp-wins';
+        vis[0].parentElement.insertBefore(wrap, vis[0]);
+        vis.forEach(function (w) { wrap.appendChild(w); });
+        // 分页按钮保持在分组下面
+        var pg = vis[0].parentElement.querySelector('.shp-pager');
+        if (pg) vis[0].parentElement.appendChild(pg);
+      }
+    }
+  }
+
+  function fitShapeModal() {
+    var modal = els.shapeModal;
+    if (!modal || modal.hidden || !els.shapeBody) return;
+    var body = els.shapeBody;
+    body.style.zoom = '';
+    body.style.overflowY = '';
+    applyShapePager(body);
+    fitShapeTiles(body);
+    var phone = (window.innerWidth <= 600 && window.innerHeight > window.innerWidth) ||
+      (window.innerHeight <= 540 && window.innerWidth <= 1000);
+    if (!phone) return;
+    // 等一帧让 tile 缩放后的布局稳定
+    var avail = body.clientHeight;
+    var natural = body.scrollHeight;
+    if (natural > avail + 2) {
+      // 用未缩放的 scrollHeight 计算一次，留 4px 余量；zoom 后不要再拿不同缩放口径的数值比较
+      var z = Math.max(0.48, Math.min(1, (avail - 10) / natural));
+      body.style.zoom = String(z);
+      body.style.overflowY = (body.scrollHeight > body.clientHeight + 2) ? 'auto' : 'hidden';
+    } else {
+      body.style.overflowY = 'hidden';
+    }
+  }
+
+  var _shapeFitTimer = null;
+  function scheduleShapeFit() {
+    if (_shapeFitTimer) clearTimeout(_shapeFitTimer);
+    _shapeFitTimer = setTimeout(function () {
+      _shapeFitTimer = null;
+      requestAnimationFrame(function () { requestAnimationFrame(fitShapeModal); });
+    }, 30);
+  }
+  window.addEventListener('resize', function () { if (els.shapeModal && !els.shapeModal.hidden) scheduleShapeFit(); });
+  window.addEventListener('orientationchange', function () { if (els.shapeModal && !els.shapeModal.hidden) setTimeout(scheduleShapeFit, 240); });
+
   function patChipsHtml(sc) {
     if (!sc || !sc.patterns) return '';
     var isMult = sc.mult != null || sc.patterns.some(function (p) { return p.mult != null; });
@@ -1632,13 +1766,15 @@ if (melds && melds.length) {
           }
           h += '</div>';
         });
-        if (isJ) h += '<span class="shp-note">共列出 ' + totalWildCombos + ' 种幺鸡替代和牌组合' + (truncatedWild ? '（部分截断）' : '') + '；如组数很多，可滚轮查看。</span>';
+        if (isJ) h += '<span class="shp-note">共列出 ' + totalWildCombos + ' 种幺鸡替代和牌组合' + (truncatedWild ? '（部分截断）' : '') + '；手机端会自动分页（用底部「上一页 / 下一页」看全部），电脑 / iPad 可滚轮查看。</span>';
         if (res.truncated) h += '<span class="shp-note">和牌形超过 80 组，仅列前 80 组；其余同类牌型省略。</span>';
       }
     }
     els.shapeBody.innerHTML = h;
     paintMjCanvases(els.shapeBody);
+    els.shapeModal.dataset.shapePage = '1';
     els.shapeModal.hidden = false;
+    scheduleShapeFit();
     Sound.ui();
   }
 
@@ -1787,7 +1923,7 @@ if (melds && melds.length) {
       var gm = planMetric('gang');
       var gd;
       if (isSz) {
-        gd = (flyGang ? '<b>飞杠</b>（幺鸡补足）：' : '明杠：') + '杠后补一张再打；直杠由点杠者出 2 倍底分（2 分）；夹江幺鸡规则下 AI 在不能胡时优先杠。' +
+        gd = (flyGang ? '<b>飞杠</b>（幺鸡补足）：' : '明杠：') + '杠后补一张再打；直杠由点杠者出 2 倍底分（2 分）；夹江幺鸡：飞杠要用幺鸡补足，AI 会先评估——向听 / 进张更优才建议飞杠，否则保留幺鸡。' +
           (gm ? ' 估算：' + claimMetricText(gm) : '') + '<br><span class="claim-pass-hint">杠后需补一张牌，向听会随补牌变化；此处不硬算一个固定数字。</span>';
       } else {
         gd = (gm ? '杠后（补牌前结构）：' + claimMetricText(gm) : '杠后需要补一张再打。') +
@@ -1801,7 +1937,7 @@ if (melds && melds.length) {
       var pd2;
       if (isSz) {
         pd2 = (pm ? '碰后最优：' + claimMetricText(pm) + (pm.discard != null ? ' · 打 ' + tileHtml(pm.discard) : '') : '碰后分析失败 / 不划算') +
-          '<br>当前：' + claimMetricText(before) + '。<span class="claim-pass-hint">碰后要打一张；夹江幺鸡：真碰优先于飞碰，不能胡时 杠 > 碰 > 过。</span>';
+          '<br>当前：' + claimMetricText(before) + '。<span class="claim-pass-hint">碰后要打一张；夹江幺鸡：真碰优先于飞碰；飞碰 / 飞杠会先评估，不是有幺鸡就碰/杠。</span>';
       } else {
         pd2 = (pm ? '碰后：' + claimMetricText(pm) + (pm.discard != null ? ' · 建议打 ' + tileHtml(pm.discard) : '') : '碰后无方案') +
           '<br>当前：' + claimMetricText(before) + '。' +
@@ -1827,7 +1963,7 @@ if (melds && melds.length) {
     if (rec.claim === 'win') {
       reason = '能胡必胡：' + windName(from) + ' 打出的 ' + tileHtml(tile) + ' 正好点炮，直接和牌' + (huSc ? '（<b>' + scoreSummaryText(huSc) + '</b>）' : '') + '。把确定的和牌拿到手，比碰/杠后再搏更稳。';
     } else if (isSz) {
-      reason = '四川 / 夹江幺鸡 AI 的响应优先级：<b>能胡必胡 → 不能胡时 真杠/真碰 > 飞杠/飞碰</b>（明杠 = 根 / 刮风加番并补一张；幺鸡可补足飞碰/飞杠；碰 = 加速副露但放弃摸牌）。按这个规则，当前建议 <b>' + recLabel + '</b>。';
+      reason = '四川 / 夹江幺鸡 AI 的响应优先级：<b>能胡必胡 → 真杠/真碰 > 飞杠/飞碰</b>；夹江幺鸡的飞杠 / 飞碰要先过局势评估（向听变好、或同向听进张明显变多才动用幺鸡，不是有鸡就碰/杠）。按这个规则，当前建议 <b>' + recLabel + '</b>。';
       if (rec.claim === 'peng' && pm) reason += ' 对比：碰后 ' + claimMetricText(pm) + '；当前 ' + claimMetricText(before) + '。';
       if (rec.claim === 'pass') reason += ' 当前没有可用的 杠 / 碰（或更高优先级的真碰/真杠让给了别家）。';
     } else {
@@ -1836,7 +1972,7 @@ if (melds && melds.length) {
       } else {
         var rm = planMetric(rec.claim, rec.tiles);
         reason = 'AI 评估：<b>' + recLabel + '</b> 后 ' + (rm ? claimMetricText(rm) + (rm.discard != null ? '、打 ' + tileHtml(rm.discard) : '') : '向听 / 进张不劣于当前') +
-          '，对比当前 ' + claimMetricText(before) + '。按「先胡 → 向听低 → 进张多 → 杠>碰>吃 → 牌码小」的偏好，这是这一步的最优解。' +
+          '，对比当前 ' + claimMetricText(before) + '。按「先胡 → 向听低 → 进张多 → 杠>碰>吃 → 牌码小」的偏好，这是这一步的最优解（夹江幺鸡的飞碰 / 飞杠已先过「值不值得动用幺鸡」评估）。' +
           (rec.claim === 'chi' ? ' 吃最伤门清，只有真的更优才会建议吃。' : '');
       }
     }
@@ -1850,6 +1986,7 @@ if (melds && melds.length) {
     els.shapeTitle.innerHTML = '这一步怎么走？ · ' + windName(q) + ' · ' + windName(from) + ' 打出 ' + tileHtml(tile);
     els.shapeBody.innerHTML = h;
     els.shapeModal.hidden = false;
+    scheduleShapeFit();
     Sound.ui();
   }
 
@@ -1884,7 +2021,7 @@ if (melds && melds.length) {
         break;
       case 'draw':
         html = whoHtml(ev.player) + (ev.replacement ? ' 杠后补牌 · 摸入 ' : ' 摸入 ') + tileHtml(ev.tile);
-        if (ev.swapWild) html += ' · <b>飞杠换回</b>：' + tileHtml(ev.tile) + ' 入杠，幺鸡回手';
+        if (ev.swapWild) html += ' · <b>飞杠换回</b>：摸到的 ' + tileHtml(ev.tile) + ' 留在杠上（桌面），幺鸡回到手牌';
         addFeed('draw', html);
         break;
       case 'discard':
@@ -1962,7 +2099,10 @@ if (melds && melds.length) {
     lastEvent = ev;
     if (curRecord && !replay.active) curRecord.events.push({ ev: clone(ev), state: clone(st) });
     if (ev.type === 'win') recordRoundWin(ev, st);
-    if (ev.type === 'draw') Sound.draw();
+    if (ev.type === 'draw') {
+      Sound.draw();
+      if (ev.swapWild) toast('飞杠换回：摸到的 ' + (MJEngine.KIND_NAMES[ev.tile] || '牌') + ' 留在杠上（桌面），幺鸡回到手牌');
+    }
     else if (ev.type === 'discard') Sound.discard();
       else if (ev.type === 'claim') {
       if (ev.claim === 'gang') Sound.gang();
@@ -3117,6 +3257,25 @@ if (melds && melds.length) {
     window.addEventListener('keydown', dismissHint, { once: true });
   }
 
+  /* ----------------------------- 短屏竖屏：牌局分析可收起（给牌桌让出完整空间） ----------------------------- */
+  var analysisCollapsed = false;
+  function defaultAnalysisCollapsed() {
+    return window.innerWidth <= 600 && window.innerHeight > window.innerWidth && window.innerHeight < 780;
+  }
+  function applyAnalysisCollapsed(collapsed, refit) {
+    analysisCollapsed = !!collapsed;
+    document.body.classList.toggle('analysis-collapsed', analysisCollapsed);
+    var btn = document.getElementById('analysisToggle');
+    if (btn) {
+      btn.setAttribute('aria-expanded', String(!analysisCollapsed));
+      btn.setAttribute('aria-label', analysisCollapsed ? '展开牌局分析' : '收起牌局分析');
+      btn.title = analysisCollapsed ? '展开牌局分析' : '收起牌局分析';
+    }
+    if (refit && scene && typeof scene.setView === 'function') {
+      scene.setView(scene.currentView || 'wide');
+    }
+  }
+
   /* ----------------------------- 启动 ----------------------------- */
   async function init() {
     if (!window.MJEngine) throw new Error('推倒胡引擎未加载');
@@ -3156,6 +3315,7 @@ if (melds && melds.length) {
     if (isFinite(qseed) && qseed >= 0) seedOverride = qseed >>> 0;
 
     game = createGame();
+    applyAnalysisCollapsed(defaultAnalysisCollapsed(), false);
     scene = new MahjongScene($('gl'));
     scene.onOrbitChange = function (on) {
       if (!on) { orbitOn = false; els.orbitBtn.classList.remove('on'); }
@@ -3166,6 +3326,22 @@ if (melds && melds.length) {
 
     buildRows();
     bindUI();
+    if (els.shapeBody) els.shapeBody.addEventListener('click', function (e) {
+      var pg = e.target && e.target.closest ? e.target.closest('.shp-pager-btn') : null;
+      if (!pg || pg.disabled) return;
+      e.preventDefault(); e.stopPropagation();
+      var cur = parseInt(els.shapeModal.dataset.shapePage || '1', 10) || 1;
+      els.shapeModal.dataset.shapePage = String(cur + (pg.getAttribute('data-pg') === 'next' ? 1 : -1));
+      scheduleShapeFit();
+    });
+    var analysisToggleBtn = document.getElementById('analysisToggle');
+    if (analysisToggleBtn) analysisToggleBtn.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      applyAnalysisCollapsed(!analysisCollapsed, true);
+    });
+    window.addEventListener('orientationchange', function () {
+      setTimeout(function () { applyAnalysisCollapsed(defaultAnalysisCollapsed(), true); }, 260);
+    });
 
     // 初始 UI
     setSpeed(speed);

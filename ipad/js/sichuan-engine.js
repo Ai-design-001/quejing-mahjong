@@ -1753,11 +1753,78 @@ Game.prototype._canRonS = function (q, tile, extra) {
     return opts;
   };
 
-  /** 四川 AI 建议：和 > 杠 > 碰 > 过（能吃碰杠就吃碰杠；不设「不劣」门槛）。 */
+  /**
+   * 夹江幺鸡：用幺鸡补足的飞碰 / 飞杠是否值得？
+   * 以前是「有鸡就能碰/杠」；现在先用 analyzeState 对比副露前后的向听 / 进张：
+   *   · 向听下降 → 值得用；
+   *   · 同向听：飞碰要求进张至少 +2（已听牌时 +1），飞杠至少 +3（已听牌时 +1）才动用幺鸡；
+   *   · 否则保留幺鸡的万能变化，不飞碰 / 飞杠（真碰 / 真杠不受影响）。
+   * 说明：不读对手暗手、不做防守；进张只在当前可见信息下估算。
+   */
+  Game.prototype._wildClaimWorthIt = function (q, tile, kind) {
+    var s = this.state, pl = s.players[q];
+    if (this.variant !== 'jiajiang' || tile === WILD_KIND) return false;
+    var before;
+    try { before = analyzeState(s, q); } catch (e) { return false; }
+    if (!before) return false;
+    var cs, qs, disc;
+    try {
+      cs = JSON.parse(JSON.stringify(s));
+      qs = cs.players[q];
+      disc = s.lastDiscard ? s.lastDiscard.player : null;
+      if (disc != null) {
+        var dp = cs.players[disc];
+        if (dp.discards && dp.discards.length) {
+          if (dp.discards[dp.discards.length - 1] === tile) dp.discards.pop();
+          else { var di = dp.discards.lastIndexOf(tile); if (di >= 0) dp.discards.splice(di, 1); }
+        }
+      }
+      var need = kind === 'gang' ? 3 : 2;
+      var cc = countsOf(qs.hand);
+      var realTake = Math.min(need, cc[tile] || 0);
+      var wildTake = need - realTake;
+      if (wildTake <= 0) return false;
+      for (var i = 0; i < realTake; i++) removeOneFromHand(qs.hand, tile);
+      for (var j = 0; j < wildTake; j++) removeOneFromHand(qs.hand, WILD_KIND);
+      var mt = [tile];
+      for (i = 0; i < realTake; i++) mt.push(tile);
+      for (j = 0; j < wildTake; j++) mt.push(WILD_KIND);
+      qs.melds.push({ type: kind, tiles: mt, from: disc == null ? null : disc, fly: true });
+      cs.turn = q;
+      var after;
+      if (kind === 'peng') {
+        var r = recommendState(cs, q);
+        if (!r || r.discard == null) return false;
+        var ri = qs.hand.lastIndexOf(r.discard);
+        if (ri >= 0) qs.hand.splice(ri, 1);
+        after = analyzeState(cs, q);
+      } else {
+        after = analyzeState(cs, q);
+      }
+      if (!after || after.shanten == null) return false;
+      if (before.shanten == null) return true;
+      if (after.shanten < before.shanten) return true;
+      if (after.shanten > before.shanten) return false;
+      var gain = (after.ukeireCount || 0) - (before.ukeireCount || 0);
+      if (after.shanten === 0) return gain > 0; // 已听牌：听张变多才值得动鸡
+      return kind === 'gang' ? gain >= 3 : gain >= 2;
+    } catch (e) {
+      return false;
+    }
+  };
+
+  /** 四川 AI 建议：和 > 真杠 > 真碰；飞杠 / 飞碰须先过「值不值得动用幺鸡」评估；否则过。 */
   Game.prototype._recommendClaimS = function (q, tile, opts) {
     if (opts.canWin) return { type: 'claim', claim: 'win' };
-    if (opts.canGang) return { type: 'claim', claim: 'gang' };
-    if (opts.canPeng) return { type: 'claim', claim: 'peng' };
+    var pl = this.state.players[q], c = countsOf(pl.hand);
+    if (opts.canGang) {
+      if ((c[tile] || 0) >= 3) return { type: 'claim', claim: 'gang' };
+      if (this.variant === 'jiajiang' && this._wildClaimWorthIt(q, tile, 'gang')) return { type: 'claim', claim: 'gang' };
+    }
+    if (opts.canPeng) {
+      if ((c[tile] || 0) >= 2) return { type: 'claim', claim: 'peng' };
+      if (this.variant === 'jiajiang' && this._wildClaimWorthIt(q, tile, 'peng')) return { type: 'claim', claim: 'peng' };
+    }
     return { type: 'claim', claim: 'pass' };
   };
 
@@ -1879,18 +1946,21 @@ Game.prototype._canRonS = function (q, tile, extra) {
     if (s.wallCount > 0) {
       var claimSkip = [false, false, false, false];
       for (i = 0; i < 4; i++) if (this._manual[i] && ctx.asked[i]) claimSkip[i] = true;
-      var bestClaim = this._findClaimS(discarder, tile, claimSkip); // 真优先 / 顺序优先的唯一最优
-      for (off = 1; off < 4; off++) {
-        q = (discarder + off) % 4;
-        if (!this._manual[q] || ctx.asked[q]) continue;
-        if (v.exitOnWin && s.players[q].won) continue;
-        var opts = this._claimOptionsS(q, tile);
-        if (opts.canPeng || opts.canGang) {
-          // 人类若只有较低优先级的飞碰/飞杠、而别家能真碰/真杠，则让位（真优先）
-          if (!bestClaim || bestClaim.player !== q) continue;
-          ctx.asked[q] = true;
-          return this._presentClaimDecisionS(q, discarder, tile);
-        }
+      // 手动座位响应：
+      //   · 若存在「值得做」的副露：优先问其中的人类玩家；若最佳是 AI，则让 AI 直接做；
+      //   · 若没有任何值得做的副露：仍把合法选项给「合法优先级最高的人类」——AI 不建议飞碰/飞杠时，
+      //     人类仍能自己决定用不用幺鸡（这也是弱手手动测试所覆盖的）。
+      var smartBest = this._findClaimS(discarder, tile, claimSkip);
+      var legalBest = this._findClaimS(discarder, tile, claimSkip, true);
+      var askQ = null;
+      if (smartBest && smartBest.player != null) {
+        if (this._manual[smartBest.player]) askQ = smartBest.player;
+      } else if (legalBest && this._manual[legalBest.player]) {
+        askQ = legalBest.player;
+      }
+      if (askQ != null && !ctx.asked[askQ] && !(v.exitOnWin && s.players[askQ].won)) {
+        ctx.asked[askQ] = true;
+        return this._presentClaimDecisionS(askQ, discarder, tile);
       }
       // 4) AI 副露：和 > 杠 > 碰（同类按打牌者下家起顺时针第一家）；跳过手动座位
       var found = this._findClaimS(discarder, tile, this._manual);
@@ -1908,11 +1978,12 @@ Game.prototype._canRonS = function (q, tile, extra) {
   };
 
   /**
-   * AI 的副露选择（v3.0 JJ 幺鸡）：
+   * AI 的副露选择（v3.0 JJ 幺鸡；v5.6 飞牌评估）：
    *   真杠 > 真碰 > 飞杠 > 飞碰（「真的优先，然后顺序优先」）；同类按打牌者下家起顺时针第一家。
+   *   飞杠 / 飞碰必须通过 _wildClaimWorthIt 局势评估（向听变好 / 进张明显变多）才会使用幺鸡。
    *   缺门牌不能碰/杠；已和牌（血战/夹江）不再副露；skip 里的座位跳过（手动座位）。
    */
-  Game.prototype._findClaimS = function (discarder, tile, skip) {
+  Game.prototype._findClaimS = function (discarder, tile, skip, ignoreWorth) {
     var s = this.state;
     var v = VARIANTS[this.variant];
     var self = this;
@@ -1930,6 +2001,8 @@ Game.prototype._canRonS = function (q, tile, extra) {
         if (!can) continue;
         var fly = real < need;
         if (fly !== wantFly) continue;
+        // v5.6：飞碰 / 飞杠先评估局势；不值得动用幺鸡就跳过（保留幺鸡的万能变化）
+        if (fly && !ignoreWorth && !self._wildClaimWorthIt(q, tile, kind)) continue;
         return { player: q, claim: kind, fly: fly };
       }
       return null;

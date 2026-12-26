@@ -225,7 +225,8 @@
     controls.zoomSpeed = 0.75;
     controls.panSpeed = 0.72;
     controls.minDistance = 7;
-    controls.maxDistance = 40;
+    // 竖屏手机需要更远的机位才能把整张牌桌放进屏幕（旧上限 40 会把 390×844 卡在裁切位置）
+    controls.maxDistance = 90;
     controls.minPolarAngle = 0.06;
     controls.maxPolarAngle = 1.44;
     controls.autoRotateSpeed = 1.15;
@@ -1754,12 +1755,21 @@
     this._setKind(tile, ev.swapWild ? 9 : ev.tile);
     this.hand[p].push(tile);
     if (ev.swapWild) {
-      // v5.0：飞杠换回 —— 一张幺鸡回到手牌，杠里的幺鸡变成刚摸到的牌
-      var mm = this.meldMeshes[p], target = null;
-      for (var mi = 0; mi < mm.length; mi++) if (mm[mi].userData.kind === 9) { target = mm[mi]; break; }
+      // v5.0 / v5.6：飞杠换回 —— 摸到的牌留在杠上（桌面副露），杠里的一张幺鸡回到手牌。
+      // 注意：必须定位到「被换回的那一副飞杠」里真正的幺鸡牌块（不能拿别副露里的鸡）；
+      // 2 真 + 1 鸡的飞杠换完后，state 里那张鸡已经被替换掉，所以按「该副露的牌块里有无鸡」来定位。
+      var mm = this.meldMeshes[p] || [], sp = state.players[p], target = null;
+      for (var mi = 0; mi < mm.length && mi < sp.melds.length; mi++) {
+        var md = sp.melds[mi];
+        if (!md || md.type !== 'gang' || !md.tiles || md.tiles[0] !== ev.tile) continue;
+        for (var mj = 0; mj < mm[mi].length; mj++) {
+          if (mm[mi][mj].userData.kind === 9) { target = mm[mi][mj]; break; }
+        }
+        if (target) break;
+      }
       if (target) this._setKind(target, ev.tile);
-      var mslots = this.meldSlots(p, state.players[p].melds), mtasks = [];
-      for (var mj = 0; mj < mm.length && mj < mslots.length; mj++) mtasks.push(this._tweenTile(mm[mj], mslots[mj], { dur: 0.4, arc: 0.35, ease: ease.outCubic }));
+      var mslots = this.meldSlots(p, sp.melds), mtasks = [];
+      for (var mk = 0; mk < mm.length && mk < mslots.length; mk++) mtasks.push(this._tweenTile(mm[mk], mslots[mk], { dur: 0.4, arc: 0.35, ease: ease.outCubic }));
       if (mtasks.length) Promise.all(mtasks);
     }
     // 每进一张牌都按「万→条→筒→字」+ 点数自动理牌，方便查看听张
@@ -2004,6 +2014,11 @@
     return w > h && h <= 540 && w <= 1000;
   };
 
+  MahjongScene.prototype._isPortraitPhone = function () {
+    var w = window.innerWidth, h = window.innerHeight;
+    return h > w && w <= 600;
+  };
+
   MahjongScene.prototype._fitFactor = function () {
     var w = window.innerWidth, h = Math.max(1, window.innerHeight);
     var aspect = w / h;
@@ -2011,9 +2026,20 @@
       // 横屏手机用电脑端 wide 机位：844/932 用 0.95，小机（≤667）略拉远避免牌桌压到左右面板
       return w >= 667 ? 0.95 : 0.95 + (667 - w) * 0.0011;
     }
+    if (this._isPortraitPhone()) {
+      // 竖屏手机：按宽高比把整张牌桌完整放进屏幕（390×844 → ~1.73；375×667 → ~1.42）
+      // 旧公式会得到 3.3 但被 OrbitControls.maxDistance 卡在 1.37，结果左右桌角被裁掉。
+      var pf = Math.max(1.38, Math.min(2.6, 0.80 / Math.max(0.4, aspect)));
+      // 短屏（SE / 8 等）默认把「牌局分析」收成左下小胶囊，给牌桌留出高度；收起后按可用高度再拉远一点。
+      if (document.body.classList.contains('analysis-collapsed')) {
+        pf = Math.max(pf, Math.min(2.6, 575 / Math.max(1, h - 232)));
+      }
+      return pf;
+    }
     // 宽屏可适当拉近；窄屏与手机（底部有分析面板）留出更多边距
-    if (w <= 900) return Math.max(1.46, 1.52 / Math.max(0.4, aspect));
-    return Math.max(0.86, 1.52 / Math.max(0.4, aspect));
+    // iPad 竖屏 / 小窗保持原有取景（以前 effective 到 maxDistance 40 ≈ 1.37，现在显式封顶以保持不变）
+    if (w <= 900) return Math.min(1.37, Math.max(1.46, 1.52 / Math.max(0.4, aspect)));
+    return Math.min(1.37, Math.max(0.86, 1.52 / Math.max(0.4, aspect)));
   };
 
   MahjongScene.prototype._viewSpec = function (name) {
