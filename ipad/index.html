@@ -34,7 +34,9 @@
   </header>
 
   <div class="status glass" id="status">
-    <span class="variant-chip" id="variantLabel">推倒胡</span>
+    <button type="button" class="variant-switch" id="variantSwitch" aria-haspopup="menu" aria-expanded="false" title="切换主要玩法">
+      <span class="variant-chip" id="variantLabel">推倒胡</span><span class="vc-caret">▾</span>
+    </button>
     <i class="sep"></i>
     <div class="status-item"><span class="status-k">局</span><b id="roundLabel">东 1 局</b></div>
     <i class="sep"></i>
@@ -65,6 +67,8 @@
     <button type="button" id="teachBtn" class="mode-btn" title="教学提示：推荐牌金边高亮 + 讲解">教学</button>
     <button type="button" id="ruleBtn" class="mode-btn" title="切换玩法 / 查看规则">规则</button>
   </div>
+
+  <div class="variant-menu glass" id="variantMenu" hidden role="menu" aria-label="切换主要玩法"></div>
 
   <div class="hint" id="hint"><kbd>拖拽</kbd> 旋转<i>·</i><kbd>滚轮</kbd> 缩放<i>·</i><kbd>右键</kbd> 平移<i>·</i><kbd>点牌</kbd> 查看张数 / 概率 / AI 讲解<i>·</i><kbd>空格</kbd> 暂停</div>
 
@@ -184,17 +188,33 @@
   </div>
 
   <div class="modal-layer" id="rulesModal" hidden>
-    <div class="modal-card glass rules-card" role="dialog" aria-label="玩法规则">
-      <div class="modal-head">
+    <div class="modal-card glass rules-card" role="dialog" aria-label="玩法与规则">
+      <div class="modal-head rules-head">
         <div>
-          <div class="modal-kicker">玩法与计分</div>
-          <div class="modal-title">选择规则</div>
+          <div class="modal-kicker">玩法库 · 规则书</div>
+          <div class="modal-title">玩法与规则</div>
         </div>
         <button type="button" class="modal-x" id="rulesClose" aria-label="关闭">✕</button>
       </div>
-      <div class="rule-grid" id="ruleGrid"></div>
-      <div class="rule-notes" id="ruleNotes"></div>
-      <div class="modal-foot">切换玩法会以新规则重开一局（分数重新开始）。本地打法差异较多，本演示的约定都写在上面。</div>
+      <div class="rules-layout">
+        <aside class="rules-side">
+          <div class="rules-side-label">主要玩法 <span>点卡片切换</span></div>
+          <div class="rule-grid" id="ruleGrid"></div>
+          <div class="rule-options" id="ruleOptions"></div>
+        </aside>
+        <section class="rules-main">
+          <div class="rules-main-head">
+            <div class="rm-title-wrap">
+              <span class="rm-kicker">当前玩法</span>
+              <b class="rm-name" id="ruleCurrentName">—</b>
+              <div class="rm-tags" id="ruleCurrentTags"></div>
+            </div>
+            <span class="rm-badge">本局规则</span>
+          </div>
+          <div class="rule-notes" id="ruleNotes"></div>
+        </section>
+      </div>
+      <div class="modal-foot rules-foot">切换玩法会以新规则重开一局（分数重新开始）。规则按模块展示，后续新增玩法或可选规则（如门清 / 海底 / 换三张）可在同一面板扩展。</div>
     </div>
   </div>
 

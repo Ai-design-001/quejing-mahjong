@@ -18,7 +18,7 @@
 
   var els = {
     loading: $('loading'), roundLabel: $('roundLabel'), turnLabel: $('turnLabel'), wallLabel: $('wallLabel'),
-    variantLabel: $('variantLabel'),
+    variantLabel: $('variantLabel'), variantSwitch: $('variantSwitch'), variantMenu: $('variantMenu'),
     playerRows: $('playerRows'), godTag: $('godTag'), advice: $('advice'), adviceTile: $('adviceTile'), adviceSub: $('adviceSub'),
     playBtn: $('playBtn'), playIco: $('playIco'), playTxt: $('playTxt'), stepBtn: $('stepBtn'),
     speedRange: $('speedRange'), speedVal: $('speedVal'), nextBtn: $('nextBtn'), autoChk: $('autoChk'),
@@ -40,6 +40,7 @@
     decisionBar: $('decisionBar'), decKicker: $('decKicker'), decText: $('decText'), decActions: $('decActions'),
     dingqueModal: $('dingqueModal'), dqOptions: $('dqOptions'),
     rulesModal: $('rulesModal'), rulesClose: $('rulesClose'), ruleGrid: $('ruleGrid'), ruleNotes: $('ruleNotes'),
+    ruleOptions: $('ruleOptions'), ruleCurrentName: $('ruleCurrentName'), ruleCurrentTags: $('ruleCurrentTags'),
     streamBar: $('streamBar'), streamComment: $('streamComment'), streamScores: $('streamScores'), streamExit: $('streamExit'),
     livebar: $('livebar'), liveStatus: $('liveStatus'), liveCount: $('liveCount'), liveExit: $('liveExit'),
     diceCallout: $('diceCallout'),
@@ -3052,6 +3053,31 @@ if (melds && melds.length) {
     rebuildRuleUI();
   }
 
+  var RULE_ICON = { tuidaohu: '胡', xuezhan: '战', xueliu: '流', jiajiang: '鸡' };
+  var RULE_TAGS = {
+    tuidaohu: ['136 张', '可吃碰杠', '点炮/自摸', '经典番型', '十三幺'],
+    xuezhan: ['108 张', '定缺', '无吃', '和牌退出', '6 番封顶', '查花猪/查大叫'],
+    xueliu: ['108 张', '定缺', '和牌继续', '可多次和牌', '6 番封顶', '查花猪/查大叫'],
+    jiajiang: ['108 张', '幺鸡赖子', '飞碰/飞杠', '不设起胡门槛', '7 番（128 倍）封顶', '暗杠/补杠', '抢杠胡', '一炮多响', '飞杠换回', '3/4 鸡喜钱', '自由桌分数上限', '大/小相公']
+  };
+
+  // 把 variant.rules 里的「<span class="rn-h">小节标题</span>正文」拆成可折叠的规则卡片：
+  // 以后新增规则，只要继续按这个格式写一节，弹窗会自动多出一张折叠卡片。
+  function ruleSectionsHtml(raw) {
+    var txt = String(raw || '').replace(/<span class="rn-h">[\s\S]*?<\/span>/, '').trim();
+    if (!txt) return '<div class="rule-empty">暂无规则说明</div>';
+    var paras = txt.split(/<br\s*\/?>/i).map(function (x) { return x.trim(); }).filter(Boolean);
+    var out = '', idx = 0;
+    paras.forEach(function (para) {
+      var m = para.match(/^<b>([\s\S]*?)<\/b>\s*[：:]?\s*([\s\S]*)$/);
+      var title = m ? m[1] : ('规则 ' + (idx + 1));
+      var body = m ? m[2] : para;
+      out += '<details class="rule-sec"' + (idx === 0 ? ' open' : '') + '><summary><span class="rule-sec-t">' + title + '</span><span class="rule-sec-arrow">⌄</span></summary><div class="rule-sec-b">' + body + '</div></details>';
+      idx++;
+    });
+    return out || '<div class="rule-empty">暂无规则说明</div>';
+  }
+
   function rebuildRuleUI() {
     if (!els.ruleGrid) return;
     var keys = ['tuidaohu', 'xuezhan', 'xueliu', 'jiajiang'];
@@ -3062,23 +3088,31 @@ if (melds && melds.length) {
       card.type = 'button';
       card.className = 'rule-card' + (k === currentVariant ? ' on' : '');
       card.dataset.rule = k;
-      card.innerHTML = '<div class="rc-name">' + m.label + '</div>' +
-        '<div class="rc-sub">' + m.sub + '</div>' +
-        '<div class="rc-desc">' + m.desc + '</div>' +
-        (k === currentVariant ? '<span class="rc-on">当前玩法</span>' : '');
+      card.innerHTML = '<span class="rc-icon">' + (RULE_ICON[k] || '牌') + '</span>' +
+        '<span class="rc-body"><span class="rc-top"><span class="rc-name">' + m.label + '</span>' +
+        (k === currentVariant ? '<span class="rc-on">当前</span>' : '') + '</span>' +
+        '<span class="rc-sub">' + m.sub + '</span>' +
+        '<span class="rc-desc">' + m.desc + '</span></span>';
       card.addEventListener('click', function () {
         if (k === currentVariant) { closeRules(); return; }
         switchVariant(k);
       });
       els.ruleGrid.appendChild(card);
     });
-    if (els.ruleNotes) {
-      els.ruleNotes.innerHTML = variantMeta(currentVariant).rules +
-        '<span class="rn-h">本局规则</span>夹江幺鸡：番型互斥（清碰8/清金钩钓16/清七对16/清龙七对32…）、胡牌操作（自摸2/杠开2/杠炮2/抢杠胡2/海底2/天胡16/地胡16…）、另加番（无鸡2/根2每根/三幺鸡8/四幺鸡32）；不设起胡门槛/7 番（128 倍）封顶；暗杠/补杠/抢杠胡/一炮多响/飞杠换回/3-4 鸡喜钱/自由桌上限/大小相公均按上文执行。';
+    var meta = variantMeta(currentVariant);
+    var tags = RULE_TAGS[currentVariant] || (meta.sub ? meta.sub.split(' · ') : []);
+    if (els.ruleCurrentName) els.ruleCurrentName.textContent = meta.label;
+    if (els.ruleCurrentTags) els.ruleCurrentTags.innerHTML = tags.slice(0, 5).map(function (t) { return '<span class="rm-tag">' + t + '</span>'; }).join('') + (tags.length > 5 ? '<span class="rm-tag rm-more">+' + (tags.length - 5) + ' 项</span>' : '');
+    if (els.ruleOptions) {
+      els.ruleOptions.innerHTML = '<div class="ro-head">规则模块 <span>当前启用 · 可按需扩展</span></div>' +
+        '<div class="ro-tags">' + tags.map(function (t) { return '<span class="ro-tag"><i></i>' + t + '</span>'; }).join('') + '</div>' +
+        '<div class="ro-note">新增玩法或可选规则（如门清、海底、换三张）会作为新的卡片 / 开关出现在这一栏。</div>';
     }
+    if (els.ruleNotes) els.ruleNotes.innerHTML = ruleSectionsHtml(meta.rules);
   }
 
   function openRules() {
+    closeVariantMenu();
     rebuildRuleUI();
     els.rulesModal.hidden = false;
     dismissHint();
@@ -3086,8 +3120,38 @@ if (melds && melds.length) {
   }
   function closeRules() { els.rulesModal.hidden = true; }
 
+  /* ---------- 顶部「夹江 · 幺鸡麻将」→ 直接切换主要玩法 ---------- */
+  var variantMenuOpen = false;
+  function closeVariantMenu() {
+    variantMenuOpen = false;
+    if (els.variantMenu) els.variantMenu.hidden = true;
+    if (els.variantSwitch) els.variantSwitch.setAttribute('aria-expanded', 'false');
+  }
+  function openVariantMenu() {
+    if (!els.variantMenu || !els.variantSwitch) return;
+    var keys = ['tuidaohu', 'xuezhan', 'xueliu', 'jiajiang'];
+    els.variantMenu.innerHTML = keys.map(function (k) {
+      var m = VARIANTS[k]; var on = k === currentVariant;
+      return '<button type="button" role="menuitemradio" aria-checked="' + (on ? 'true' : 'false') + '" class="variant-opt' + (on ? ' on' : '') + '" data-variant="' + k + '">' +
+        '<span class="vo-icon">' + (RULE_ICON[k] || '牌') + '</span>' +
+        '<span class="vo-body"><span class="vo-name">' + m.label + '</span><span class="vo-sub">' + m.sub + '</span></span>' +
+        '<span class="vo-check">' + (on ? '✓' : '') + '</span></button>';
+    }).join('');
+    els.variantMenu.hidden = false;
+    variantMenuOpen = true;
+    els.variantSwitch.setAttribute('aria-expanded', 'true');
+    var r = els.variantSwitch.getBoundingClientRect();
+    var mw = Math.min(340, window.innerWidth - 20);
+    els.variantMenu.style.width = mw + 'px';
+    var left = Math.max(10, Math.min(window.innerWidth - mw - 10, r.left + r.width / 2 - mw / 2));
+    els.variantMenu.style.left = left + 'px';
+    els.variantMenu.style.top = Math.round(r.bottom + 8) + 'px';
+  }
+  function toggleVariantMenu() { if (variantMenuOpen) closeVariantMenu(); else openVariantMenu(); }
+
   async function switchVariant(key) {
     if (!VARIANTS[key]) return;
+    closeVariantMenu();
     closeRules();
     if (key !== 'tuidaohu' && !window.MJSichuan) { toast('四川/夹江幺鸡引擎未加载'); return; }
     if (live.active) liveCleanup();
@@ -3155,6 +3219,27 @@ if (melds && melds.length) {
     els.streamBtn.addEventListener('click', function () { toggleStream(); });
     els.teachBtn.addEventListener('click', toggleTeach);
     els.ruleBtn.addEventListener('click', openRules);
+    if (els.variantSwitch) els.variantSwitch.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation(); toggleVariantMenu(); Sound.ui();
+    });
+    if (els.variantMenu) els.variantMenu.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('.variant-opt') : null;
+      if (!b) return;
+      e.preventDefault(); e.stopPropagation();
+      var k = b.getAttribute('data-variant');
+      closeVariantMenu();
+      if (k && k !== currentVariant) switchVariant(k);
+    });
+    document.addEventListener('click', function (e) {
+      if (!variantMenuOpen) return;
+      if (e.target && e.target.closest && (e.target.closest('#variantMenu') || e.target.closest('#variantSwitch'))) return;
+      closeVariantMenu();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && variantMenuOpen) { closeVariantMenu(); }
+    });
+    window.addEventListener('resize', closeVariantMenu);
+    window.addEventListener('orientationchange', function () { closeVariantMenu(); });
     els.rulesClose.addEventListener('click', closeRules);
     els.rulesModal.addEventListener('click', function (e) { if (e.target === els.rulesModal) closeRules(); });
     els.dingqueModal.addEventListener('click', function (e) {
