@@ -1287,11 +1287,11 @@ if (variant === 'jiajiang' && info && info.rec) txt += ' 幺鸡可当任意牌�
   }
 
   function applyShapePager(body) {
-    // 横屏 / 竖屏手机：和牌组合多时分页（每页 4 组），每页自适应大小，不靠上下拖动
+    // v5.6：手机端不分页；所有和牌组合都在同一列表里，可上下滑动 / 滚轮查看。
+    // 这里只做两件事：拆掉旧包装；横屏手机把和牌组合两两并排（不隐藏任何一组，减少滚动高度）。
     var isPhone = (window.innerWidth <= 600 && window.innerHeight > window.innerWidth) ||
       (window.innerHeight <= 540 && window.innerWidth <= 1000);
     var landscape = window.innerWidth > window.innerHeight;
-    // 拆掉上次的 .shp-wins 包装（避免重复包裹 / 分页后错位）
     Array.prototype.forEach.call(body.querySelectorAll('.shp-wins'), function (w) {
       var par = w.parentNode;
       while (w.firstChild) par.insertBefore(w.firstChild, w);
@@ -1300,48 +1300,11 @@ if (variant === 'jiajiang' && info && info.rec) txt += ' 幺鸡可当任意牌�
     Array.prototype.forEach.call(body.querySelectorAll('.shp-pager'), function (p) { p.remove(); });
     var wins = Array.prototype.slice.call(body.querySelectorAll('.shp-win'));
     if (!wins.length) return;
-    // 典型听牌（总替代组合 ≤12）永远一页显示；一向听等超多组合（可能几十组）才分页：
-    //   竖屏每页最多 4 个和牌块 / 8 个替代组合；横屏每页最多 2 个块 / 4 个组合，保证每页都能自适应放大到可读。
-    var totalCombos = 0;
-    wins.forEach(function (w) { totalCombos += (w.querySelectorAll('.shp-combo').length || 1); });
-    var heavy = isPhone && totalCombos > 12;
-    var maxW = heavy ? (landscape ? 2 : 4) : 999;
-    var maxC = heavy ? (landscape ? 4 : 8) : 9999;
-    var ranges = [], st0 = 0;
-    while (st0 < wins.length) {
-      var en = st0, combos = 0;
-      while (en < wins.length && (en - st0) < maxW) {
-        var cn = wins[en].querySelectorAll('.shp-combo').length || 1;
-        if (en > st0 && combos + cn > maxC) break;
-        combos += cn; en++;
-      }
-      ranges.push([st0, en]); st0 = en;
-    }
-    var pages = isPhone ? ranges.length : 1;
-    var page = parseInt(els.shapeModal.dataset.shapePage || '1', 10) || 1;
-    page = Math.max(1, Math.min(pages, page));
-    els.shapeModal.dataset.shapePage = String(page);
-    var from0 = isPhone ? ranges[page - 1][0] : 0;
-    var to0 = isPhone ? ranges[page - 1][1] : wins.length;
-    wins.forEach(function (w, i) { w.style.display = (isPhone && (i < from0 || i >= to0)) ? 'none' : ''; });
-    if (isPhone && pages > 1) {
-      var sec = wins[0].parentElement;
-      var pager = document.createElement('div'); pager.className = 'shp-pager';
-      pager.innerHTML = '<button type="button" class="shp-pager-btn" data-pg="prev"' + (page <= 1 ? ' disabled' : '') + '>‹ 上一页</button>' +
-        '<span class="shp-pager-info">和牌组合 ' + (from0 + 1) + '–' + to0 + ' / 共 ' + wins.length + ' 组 · 第 ' + page + ' / ' + pages + ' 页</span>' +
-        '<button type="button" class="shp-pager-btn" data-pg="next"' + (page >= pages ? ' disabled' : '') + '>下一页 ›</button>';
-      sec.appendChild(pager);
-    }
-    if (isPhone && landscape) {
-      var vis = wins.filter(function (w) { return w.style.display !== 'none'; });
-      if (vis.length >= 2 && vis.every(function (w) { return w.parentElement === vis[0].parentElement; })) {
-        var wrap = document.createElement('div'); wrap.className = 'shp-wins';
-        vis[0].parentElement.insertBefore(wrap, vis[0]);
-        vis.forEach(function (w) { wrap.appendChild(w); });
-        // 分页按钮保持在分组下面
-        var pg = vis[0].parentElement.querySelector('.shp-pager');
-        if (pg) vis[0].parentElement.appendChild(pg);
-      }
+    wins.forEach(function (w) { w.style.display = ''; });
+    if (isPhone && landscape && wins.length >= 2 && wins.every(function (w) { return w.parentElement === wins[0].parentElement; })) {
+      var wrap = document.createElement('div'); wrap.className = 'shp-wins';
+      wins[0].parentElement.insertBefore(wrap, wins[0]);
+      wins.forEach(function (w) { wrap.appendChild(w); });
     }
   }
 
@@ -1360,10 +1323,16 @@ if (variant === 'jiajiang' && info && info.rec) txt += ' 幺鸡可当任意牌�
     var avail = body.clientHeight;
     var natural = body.scrollHeight;
     if (natural > avail + 2) {
-      // 用未缩放的 scrollHeight 计算一次，留 4px 余量；zoom 后不要再拿不同缩放口径的数值比较
-      var z = Math.max(0.48, Math.min(1, (avail - 10) / natural));
-      body.style.zoom = String(z);
-      body.style.overflowY = (body.scrollHeight > body.clientHeight + 2) ? 'auto' : 'hidden';
+      var raw = (avail - 10) / natural;
+      if (raw >= 0.70) {
+        // 只差一点 → 自动缩一档放进屏幕（字牌仍够大）
+        body.style.zoom = String(Math.max(0.70, Math.min(1, raw)));
+        body.style.overflowY = (body.scrollHeight > body.clientHeight + 2) ? 'auto' : 'hidden';
+      } else {
+        // 内容很多（如一向听 60+ 组）：不强行缩成蚂蚁字，也不分页；保持正常字号上下滑动 / 滚轮查看
+        body.style.zoom = '';
+        body.style.overflowY = 'auto';
+      }
     } else {
       body.style.overflowY = 'hidden';
     }
@@ -1766,13 +1735,12 @@ if (melds && melds.length) {
           }
           h += '</div>';
         });
-        if (isJ) h += '<span class="shp-note">共列出 ' + totalWildCombos + ' 种幺鸡替代和牌组合' + (truncatedWild ? '（部分截断）' : '') + '；手机端会自动分页（用底部「上一页 / 下一页」看全部），电脑 / iPad 可滚轮查看。</span>';
+        if (isJ) h += '<span class="shp-note">共列出 ' + totalWildCombos + ' 种幺鸡替代和牌组合' + (truncatedWild ? '（部分截断）' : '') + '；如组数很多，手机上下滑动 / 电脑滚轮查看。</span>';
         if (res.truncated) h += '<span class="shp-note">和牌形超过 80 组，仅列前 80 组；其余同类牌型省略。</span>';
       }
     }
     els.shapeBody.innerHTML = h;
     paintMjCanvases(els.shapeBody);
-    els.shapeModal.dataset.shapePage = '1';
     els.shapeModal.hidden = false;
     scheduleShapeFit();
     Sound.ui();
@@ -3326,14 +3294,6 @@ if (melds && melds.length) {
 
     buildRows();
     bindUI();
-    if (els.shapeBody) els.shapeBody.addEventListener('click', function (e) {
-      var pg = e.target && e.target.closest ? e.target.closest('.shp-pager-btn') : null;
-      if (!pg || pg.disabled) return;
-      e.preventDefault(); e.stopPropagation();
-      var cur = parseInt(els.shapeModal.dataset.shapePage || '1', 10) || 1;
-      els.shapeModal.dataset.shapePage = String(cur + (pg.getAttribute('data-pg') === 'next' ? 1 : -1));
-      scheduleShapeFit();
-    });
     var analysisToggleBtn = document.getElementById('analysisToggle');
     if (analysisToggleBtn) analysisToggleBtn.addEventListener('click', function (e) {
       e.preventDefault(); e.stopPropagation();
