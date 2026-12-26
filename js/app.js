@@ -1,0 +1,3284 @@
+/* ============================================================
+   雀境 · 应用编排层 v2.1
+   - 推倒胡 / 四川血战到底 / 四川血流成河 / 夹江幺鸡
+   - 观战（AI 托管）与上手（你坐东家，点手牌出牌 / 吃碰杠胡 / 定缺）
+   - 牌谱录制、导出、导入、时间轴复盘、示例牌谱
+   - 直播模式（清屏 + 解说条，可透明背景给 OBS）、教学提示与推荐牌金边
+   - 0.25×–4× 连续速度调节、单步暂停
+   - v2.1：两次掷骰定方位/抓牌点、点牌看张数/和牌概率/AI 讲解、定缺徽标、自动理牌
+   ============================================================ */
+/* global THREE, MJEngine, MJSichuan, MahjongScene, Sound */
+(function () {
+  'use strict';
+
+  var WIND = ['东', '南', '西', '北'];
+  var SUITS = ['万', '条', '筒'];
+  var CN_NUM = ['零', '一', '二', '三', '四', '五', '六', '七', '八'];
+  var $ = function (id) { return document.getElementById(id); };
+
+  var els = {
+    loading: $('loading'), roundLabel: $('roundLabel'), turnLabel: $('turnLabel'), wallLabel: $('wallLabel'),
+    variantLabel: $('variantLabel'),
+    playerRows: $('playerRows'), godTag: $('godTag'), advice: $('advice'), adviceTile: $('adviceTile'), adviceSub: $('adviceSub'),
+    playBtn: $('playBtn'), playIco: $('playIco'), playTxt: $('playTxt'), stepBtn: $('stepBtn'),
+    speedRange: $('speedRange'), speedVal: $('speedVal'), nextBtn: $('nextBtn'), autoChk: $('autoChk'),
+    viewSeg: $('viewSeg'), orbitBtn: $('orbitBtn'), godBtn: $('godBtn'), soundBtn: $('soundBtn'),
+    feed: $('feed'), eventCount: $('eventCount'),
+    resultLayer: $('resultLayer'), resultCard: $('resultCard'), resKicker: $('resKicker'), resTitle: $('resTitle'),
+    resTile: $('resTile'), resPatterns: $('resPatterns'), resFan: $('resFan'), resDeltas: $('resDeltas'),
+    resWins: $('resWins'),
+    resDetail: $('resDetail'), resNext: $('resNext'), resNextBtn: $('resNextBtn'),
+    hint: $('hint'),
+    // v2
+    modebar: $('modebar'), modeSeg: $('modeSeg'), replayBtn: $('replayBtn'), streamBtn: $('streamBtn'),
+    teachBtn: $('teachBtn'), ruleBtn: $('ruleBtn'),
+    replaybar: $('replaybar'), replayExit: $('replayExit'), replayPrev: $('replayPrev'), replayPlay: $('replayPlay'),
+    replayPlayIco: $('replayPlayIco'), replayNext: $('replayNext'), replayRange: $('replayRange'),
+    replayStep: $('replayStep'), replaySpeedRange: $('replaySpeedRange'), replaySpeedVal: $('replaySpeedVal'),
+    replaySample: $('replaySample'), replayImportBtn: $('replayImportBtn'), replayExportBtn: $('replayExportBtn'),
+    replayFile: $('replayFile'), replayCaption: $('replayCaption'),
+    decisionBar: $('decisionBar'), decKicker: $('decKicker'), decText: $('decText'), decActions: $('decActions'),
+    dingqueModal: $('dingqueModal'), dqOptions: $('dqOptions'),
+    rulesModal: $('rulesModal'), rulesClose: $('rulesClose'), ruleGrid: $('ruleGrid'), ruleNotes: $('ruleNotes'),
+    streamBar: $('streamBar'), streamComment: $('streamComment'), streamScores: $('streamScores'), streamExit: $('streamExit'),
+    livebar: $('livebar'), liveStatus: $('liveStatus'), liveCount: $('liveCount'), liveExit: $('liveExit'),
+    diceCallout: $('diceCallout'),
+    inspector: $('inspector'), insTile: $('insTile'), insZone: $('insZone'), insRemain: $('insRemain'),
+    insStats: $('insStats'), insWhy: $('insWhy'), insActions: $('insActions'), insClose: $('insClose'), insMore: $('insMore'),
+    detailModal: $('detailModal'), detailClose: $('detailClose'), detailTitle: $('detailTitle'), detailBody: $('detailBody'),
+    adviceMore: $('adviceMore'), shapeModal: $('shapeModal'), shapeClose: $('shapeClose'), shapeTitle: $('shapeTitle'), shapeBody: $('shapeBody'),
+    shapeKicker: $('shapeKicker'), decAi: $('decAi'),
+    teachTip: $('teachTip'), teachText: $('teachText'), toast: $('toast')
+  };
+
+  /* ----------------------------- 玩法元数据 ----------------------------- */
+  var VARIANTS = {
+    tuidaohu: {
+      key: 'tuidaohu', label: '推倒胡', engine: 'mj', settleTitle: '本局结束',
+      sub: '136 张 · 吃碰杠 · 点炮/自摸',
+      desc: '经典四人推倒胡，带字牌；可吃、碰、明杠、自摸、点炮，番型简单。',
+      rules: '<span class="rn-h">推倒胡 · 本演示约定</span>' +
+        '<b>牌</b>：136 张（万/条/筒/东南西北中发白），无花牌、无癞子。<br>' +
+        '<b>动作</b>：吃（仅下家）、碰、明杠（从弃牌）、自摸、点炮；不做暗杠 / 补杠 / 抢杠 / 一炮多响。<br>' +
+        '<b>和牌</b>：4 面子 + 雀头、七对（四张同牌算两对）、十三幺。<br>' +
+        '<b>计番</b>：平胡 1；自摸 +1、门清 +1、碰碰胡 +2、清一色 +4、混一色 +2、七对 +2、十三幺 +8、杠上开花 +1。' +
+        '自摸时其余三家各付 <b>fan</b> 分；点炮时放炮者付 <b>3 × fan</b> 分，其余 0。<br>' +
+        '<b>上手</b>：你坐东家；摸牌后点击手牌（或牌名按钮）打出；别人打出的牌若可碰/杠/吃/和，会弹出选项（可点「过」）。'
+    },
+    xuezhan: {
+      key: 'xuezhan', label: '四川 · 血战到底', engine: 'sichuan', settleTitle: '血战结束',
+      sub: '108 张 · 定缺 · 无吃 · 和牌退出',
+      desc: '108 张无字牌，定缺一门；无吃，只能碰/明杠；一家和牌后退出，余下三家继续打，直到 3 家和牌或牌墙摸完。',
+      rules: '<span class="rn-h">四川 · 血战到底 · 本演示约定</span>' +
+        '<b>牌</b>：108 张（万/条/筒 1–9，无字牌）；开局每人 13 张，庄家先摸。<br>' +
+        '<b>定缺</b>：每人选一门为缺；手中有缺门牌时必须先打缺门牌；缺门牌不能碰/杠，和牌时不能带缺门牌。<br>' +
+        '<b>动作</b>：无吃；可碰、明杠（从弃牌）。明杠时放杠者立刻付杠者 <b>2 分</b>（刮风），杠后补一张牌。<br>' +
+        '<b>血战</b>：和牌者退出本局（不再摸打、付款）；继续打到 3 家和牌或牌墙摸完。<br>' +
+        '<b>番型</b>：平胡 1、碰碰胡 2、清一色 4、七对 2、龙七对 4、金钩钓 2；每根 +1、自摸 +1、杠上花 +1。' +
+        '封顶 6 番。每点 = 2^番 分（1 番 2 分、4 番 16 分、6 番 64 分）。<br>' +
+        '<b>结算</b>：点炮由放炮者付；自摸由其余未和牌玩家各付。流局时查花猪（仍带缺门牌者赔 8 分）、查大叫（未听牌者赔听牌者，封顶 3 番 = 8 分）。'
+    },
+    xueliu: {
+      key: 'xueliu', label: '四川 · 血流成河', engine: 'sichuan', settleTitle: '血流结束',
+      sub: '108 张 · 定缺 · 和牌继续 · 可多次和牌',
+      desc: '和血战同样的牌与番型，但和牌后不退出，继续摸打、可以反复和牌，直到牌墙摸完再结算。',
+      rules: '<span class="rn-h">四川 · 血流成河 · 本演示约定</span>' +
+        '<b>与血战的唯一区别</b>：和牌后不退出，继续摸牌打牌，同一局可以多次和牌（每次和牌都按番数结算）；牌墙摸完才结束。<br>' +
+        '<b>牌/定缺/碰杠/刮风/番型/封顶</b>同「血战到底」：108 张、定缺、无吃、明杠 +2 分、封顶 6 番、每点 = 2^番 分。<br>' +
+        '<b>结算</b>：每次和牌即时结算（点炮：放炮者付；自摸：其余三家各付）；牌墙摸完后再查花猪、查大叫（已和过牌的玩家不参与查大叫）。'
+    },
+jiajiang: {
+  key: 'jiajiang', label: '夹江 · 幺鸡麻将', engine: 'sichuan', settleTitle: '幺鸡结算',
+  sub: '108 张 · 幺鸡赖子 · 飞碰/飞杠 · 番型互斥倍数 · 不设起胡门槛',
+  desc: '108 张血战底子：4 张幺鸡作赖子，可飞碰/飞杠；番型互斥、胡牌操作 × 另加番 乘算；不设起胡门槛、7 番（128 倍）封顶；含暗杠/补杠、抢杠胡、一炮多响、飞杠换回、3/4 鸡喜钱、自由桌分数上限、大/小相公。',
+  rules: '<span class="rn-h">夹江 · 幺鸡麻将 · 本局规则</span>' +
+  '<b>牌 / 胡牌</b>：万、筒、条共 108 张；可碰、可杠，不可吃。可自摸、点炮胡牌；血战模式，有 3 家胡牌或全部牌摸完，牌局结束。<br>' +
+  '<b>缺一门</b>：发牌后直接选 1 门定缺，胡牌时需要无此门花色；手牌还有定缺牌=花猪（本演示：花猪 8 分；查大叫 16 分）。<br>' +
+  '<b>幺鸡 = 赖子</b>：4 张幺鸡作赖子，<b>不能打出</b>（只剩幺鸡时破例）；可用 1 张赖子与其他牌张组合，进行<b>飞碰 / 飞杠</b>（1 真+1 鸡可碰；2 真+1 鸡可杠；真碰/真杠优先，同类按顺序）。不计入缺门。<br>' +
+  '<b>番型（互斥，只取一种）</b>：平胡×1、碰碰胡×2、清一色×4、七对×4、金钩钓×4、龙七对×8、清碰×8、清金钩钓×16、清七对×16、清龙七对×32。<br>' +
+  '<b>胡牌操作（取一种）</b>：点炮×1、自摸×2、杠开×2、杠炮×2、抢杠胡×2、海底捞月×2（最后一张自摸）、天胡×16（庄家起手第一张自摸）、地胡×16（闲家起手第一张自摸）。<br>' +
+  '<b>另加番（相乘）</b>：无鸡×2（无幺鸡牌）、根×2 每根（4 张实际同牌，含 4 张实际幺鸡）、三幺鸡×8、四幺鸡×32。<br>' +
+  '<b>算分</b>：胡牌得分 = 番型倍数 × 胡牌操作 × 另加番 × 底分；单局总分 = 胡牌得分 + 杠分。本演示底分 1：<b>不设起胡门槛</b>（任何成和牌形都能胡，不再要求 4 番）、<b>7 番（128 倍）封顶</b>；直杠由点杠者出 2 倍底分（2 分）；杠后补 1 张。<br>' +
+  '<b>暗杠 / 补杠 / 抢杠胡</b>：手牌 4 张同牌自动暗杠（其余未胡每家出 2 分）；碰后可补杠（其余未胡每家出 1 分，牌墙补 1 张）；补杠牌可被抢杠胡（×2）；被抢则补杠不成立，按弃牌处理。<br>' +
+  '<b>一炮多响</b>：一张弃牌可同时多家和牌（抢杠也可多响），按座次依次结算。<br>' +
+  '<b>飞杠换回</b>：飞杠后摸到飞杠的那张牌，自动把杠里的幺鸡换回手牌。<br>' +
+  '<b>3/4 鸡喜钱</b>：和牌时手中有 3 个幺鸡，其余每家 +16 喜分；4 个幺鸡每家 +32 喜分（提前和牌的也要给）。<br>' +
+  '<b>自由桌</b>：单次胡牌得分不超过自己的当前分数（当前分数 >0 时生效）；单局总分 = 胡牌得分 + 杠分。<br>' +
+  '<b>大 / 小相公</b>：多牌 = 大相公赔满（每家封顶 128 分）；少牌 = 小相公赔叫（每个听牌者 16 分）。'
+}
+  };
+
+  function isSichuan(v) { return v && v !== 'tuidaohu'; }
+  function variantMeta(v) { return VARIANTS[v] || VARIANTS.tuidaohu; }
+  function hasSichuanWon(pl) { return !!(pl && ((pl.winCount || 0) > 0 || pl.won)); }
+
+  /* ----------------------------- 状态 ----------------------------- */
+  var game, scene;
+  var gen = 0;
+  var paused = false;
+  var speed = 1;
+  var godView = true;
+  var orbitOn = false;
+  var autoNext = true;
+  var soundOn = false;
+  var lastEvent = null;
+  var lastDeal = null;
+  var awaitingNext = null;
+  var tenpaiAnnounced = [false, false, false, false];
+  var feedCount = 0;
+  var lastLogHtml = '';
+  var analysisCache = new Map();
+  var currentAnalyses = null;
+  var currentVariant = 'tuidaohu';
+  var playMode = 'watch';         // watch | manual
+  var teachOn = false;
+  var streaming = false;
+  var stepping = false;
+  var pendingDecision = null;     // { ev, resolve }
+  var roundWins = [];             // v2.9：本局所有和牌快照（结算卡展示牌型贴图/番数）
+  var curRecord = null;
+  var lastCompletedRecord = null;
+  var recentRecords = [];
+  var roundStartScores = [0, 0, 0, 0];
+  var toastTimer = null;
+  var pendingDicePlan = null;
+  var inspect = { active: false, sel: null };
+  var seedOverride = null;
+  var simNonce = 0;
+
+  var replay = { active: false, log: null, variant: 'tuidaohu', index: 0, playing: false, token: 0, sourceName: '' };
+  var replayState = null;
+  var replayLastEv = null;
+  var live = { active: false, variant: 'tuidaohu', count: 0, ws: null, queue: Promise.resolve(), state: null };
+
+  /* ----------------------------- 小工具 ----------------------------- */
+  function windName(p) { return WIND[p] + '家'; }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function countsOf(kinds) { var c = new Int8Array(34); for (var i = 0; i < kinds.length; i++) c[kinds[i]]++; return c; }
+  function suitClass(kind) {
+    if (MJEngine.suitOf) return ['m', 's', 'p', 'z'][MJEngine.suitOf(kind)] || 'z';
+    return kind < 9 ? 'm' : kind < 18 ? 's' : kind < 27 ? 'p' : 'z';
+  }
+  function tileHtml(kind) { return '<span class="tn ' + suitClass(kind) + '">' + MJEngine.KIND_NAMES[kind] + '</span>'; }
+  function whoHtml(p) { return '<span class="who">' + windName(p) + '</span>'; }
+  function shantenLabel(s) {
+    if (s == null) return '—';
+    if (s <= -1) return '已和';
+    if (s === 0) return '听牌';
+    if (s <= 8) return CN_NUM[s] + '向听';
+    return s + '向听';
+  }
+  function roundText(st) { return WIND[st.roundWind] + ' ' + st.handNo + ' 局'; }
+  function signed(n) { return n > 0 ? '+' + n : String(n); }
+  function kindCount(arr, kind) { var n = 0; for (var i = 0; i < arr.length; i++) if (arr[i] === kind) n++; return n; }
+
+  function toast(html, ms) {
+    if (!els.toast) return;
+    els.toast.innerHTML = html;
+    els.toast.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { els.toast.classList.remove('show'); }, ms || 2400);
+  }
+
+  function dismissHint() { if (els.hint) els.hint.classList.add('dismiss'); }
+
+  /* ----------------------------- v2.9：和牌结算明细（每家牌型贴图 + 番数） ----------------------------- */
+  function recordRoundWin(ev, st) {
+    var p = ev.player;
+    var pl = st && st.players && st.players[p];
+    var melds = (ev.melds && ev.melds[p]) ? ev.melds[p] : (pl ? pl.melds : []);
+    var hand = (ev.hand && ev.hand.length) ? ev.hand.slice() : (pl ? pl.hand.slice() : []);
+    roundWins.push({
+      player: p,
+      from: ev.from == null ? null : ev.from,
+      selfDraw: !!ev.selfDraw,
+      tile: ev.tile,
+      hand: hand,
+      melds: melds || [],
+      patterns: (ev.patterns || []).slice(),
+      fan: (ev.fan == null ? null : ev.fan),
+      rawFan: (ev.rawFan == null ? null : ev.rawFan),
+      mult: (ev.mult == null ? null : ev.mult),
+      rawMult: (ev.rawMult == null ? null : ev.rawMult),
+      shape: ev.shape || null,
+      operation: ev.operation || null,
+      points: (ev.points == null ? null : ev.points),
+      paidPoints: (ev.paidPoints == null ? null : ev.paidPoints),
+      scoreCap: ev.scoreCap || null,
+      xiqian: ev.xiqian || null,
+      winCount: ev.winCount || 0,
+      deltas: (ev.deltas || []).slice()
+    });
+  }
+  function winFromEvent(ev, st) {
+    var p = ev.player;
+    var pl = st && st.players && st.players[p];
+    return {
+      player: p, from: ev.from == null ? null : ev.from, selfDraw: !!ev.selfDraw, tile: ev.tile,
+      hand: (ev.hand && ev.hand.length) ? ev.hand.slice() : (pl ? pl.hand.slice() : []),
+      melds: (ev.melds && ev.melds[p]) ? ev.melds[p] : (pl ? pl.melds : []),
+      patterns: ev.patterns || [], fan: ev.fan, rawFan: ev.rawFan,
+      mult: ev.mult, rawMult: ev.rawMult, shape: ev.shape || null, operation: ev.operation || null, points: ev.points,
+      paidPoints: ev.paidPoints, scoreCap: ev.scoreCap || null, xiqian: ev.xiqian || null,
+      winCount: ev.winCount || 0, deltas: ev.deltas || []
+    };
+  }
+  function resultWinRecapHtml(wins, st, variant) {
+    var isJ = variant === 'jiajiang';
+    var html = '';
+    (wins || []).forEach(function (w) {
+      var pl = st && st.players && st.players[w.player];
+      var melds = w.melds || (pl ? pl.melds : []) || [];
+      var hand = (w.hand && w.hand.length ? w.hand.slice() : (pl ? pl.hand.slice() : []));
+      // 点炮和牌时，推倒胡/四川的 win 事件里 hand 可能只含 13 张（不含和牌张）→ 补上，保证 14 张牌面完整
+      if (w.tile != null && hand.length + melds.length * 3 < 14 && hand.indexOf(w.tile) < 0) hand.push(w.tile);
+      hand.sort(function (a, b) { return a - b; });
+      var entries = winEntries(hand, melds, isJ);
+      var isMult = w.mult != null || (w.patterns || []).some(function (p) { return p.mult != null; });
+      var pats = (w.patterns || []).map(function (p) {
+        var val = p.mult != null ? '×' + p.mult : '+' + p.fan;
+        return '<span class="pat-chip">' + p.name + ' <b>' + val + '</b></span>';
+      }).join('');
+      var fanNum = (w.fan != null ? w.fan : (w.patterns || []).reduce(function (a, p) { return a + (p.fan || 0); }, 0));
+      var fanTxt;
+      if (isMult) {
+        var multNum = (w.mult != null ? w.mult : (w.points != null ? w.points : Math.pow(2, fanNum)));
+        fanTxt = '合计 <b>×' + multNum + '</b> 倍';
+        if (w.rawFan != null && w.rawFan > fanNum) {
+          fanTxt += '（原始 ×' + (w.rawMult != null ? w.rawMult : Math.pow(2, w.rawFan)) + ' 倍，封顶 ×' + multNum + ' 倍）';
+        }
+      } else {
+        fanTxt = '合计 <b>' + fanNum + '</b> 番';
+        if (w.rawFan != null && w.rawFan > fanNum) fanTxt += '（原始 ' + w.rawFan + ' 番，封顶 ' + fanNum + ' 番）';
+      }
+      var dv = (w.deltas && w.deltas.length > w.player) ? w.deltas[w.player] : null;
+      var fromTxt = (!w.selfDraw && w.from != null) ? '（' + windName(w.from) + ' 点炮）' : '';
+      var noteTxt = '';
+      if (w.xiqian) noteTxt += '<div class="win-recap-note">3/4 鸡喜钱：其余每家 +' + w.xiqian.perPlayer + ' 分（提前和牌的也要给）</div>';
+      if (w.scoreCap) noteTxt += '<div class="win-recap-note">自由桌：单次胡牌得分 ≤ 当前分数 ' + w.scoreCap.before + ' → 本手按 ' + w.scoreCap.to + ' 分/家 计（原 ' + w.points + ' 分/家）</div>';
+      html += '<div class="win-recap">' +
+        '<div class="win-recap-h">' +
+          '<span class="win-recap-who">' + windName(w.player) + ' ' + (w.operation || (w.selfDraw ? '自摸' : '胡牌')) + '</span>' +
+          '<span class="win-recap-tag">和 ' + (MJEngine.KIND_NAMES[w.tile] || '—') + fromTxt + (w.winCount > 1 ? ' · 第 ' + w.winCount + ' 次和牌' : '') + '</span>' +
+          (dv != null ? '<span class="win-recap-pts">本手 ' + signed(dv) + ' 分</span>' : '') +
+        '</div>' +
+        '<div class="shp-tiles win-recap-tiles">' + entries.map(mjTileHtml).join('') + '</div>' +
+        '<div class="win-recap-pats">' + (pats || '<span class="pat-chip">和牌</span>') + '<span class="pat-total">' + fanTxt + '</span></div>' +
+        noteTxt +
+      '</div>';
+    });
+    return html;
+  }
+
+  function showResultBefore() {
+    els.resDetail.innerHTML = '';
+    els.resTile.style.display = '';
+    els.resFan.parentNode.style.display = '';
+    if (els.resPatterns) els.resPatterns.style.display = '';
+    if (els.resWins) els.resWins.innerHTML = '';
+  }
+
+  /* ----------------------------- 引擎创建 ----------------------------- */
+  function createGame() {
+    var seed = seedOverride != null ? seedOverride : ((Date.now() ^ (Math.random() * 0x7fffffff)) >>> 0);
+    if (currentVariant === 'tuidaohu') {
+      game = new MJEngine.Game({ seed: seed, manualSeats: [0] });
+    } else {
+      game = new MJSichuan.Game({ seed: seed, variant: currentVariant, manualSeats: [0] });
+    }
+    return game;
+  }
+
+  /* ----------------------------- 玩家列表 ----------------------------- */
+  function buildRows() {
+    var html = '';
+    for (var p = 0; p < 4; p++) {
+      html += '<div class="prow" data-seat="' + p + '" title="点击切换至' + windName(p) + '视角">' +
+        '<span class="wind">' + WIND[p] + '</span>' +
+        '<span class="pinfo"><span class="pname">' + windName(p) + '</span><span class="dealer" hidden>庄</span><span class="dq-chip" hidden></span></span>' +
+        '<span class="pstat"><b>—</b><i></i></span>' +
+        '<span class="pscore">0</span>' +
+        '</div>';
+    }
+    els.playerRows.innerHTML = html;
+    Array.prototype.forEach.call(els.playerRows.querySelectorAll('.prow'), function (row) {
+      row.addEventListener('click', function () {
+        flyToSeat(+row.getAttribute('data-seat'));
+      });
+    });
+  }
+
+  function flyToSeat(p) {
+    if (!scene || replay.active) return;
+    dismissHint();
+    orbitOn = false;
+    scene.setOrbit(false);
+    els.orbitBtn.classList.remove('on');
+    clearViewButtons();
+    if (p === 0) setViewButton('east');
+    scene.flyToSeat(p);
+    Sound.ui();
+  }
+
+  /* ----------------------------- 分析（基于 state，可同时用于实时与复盘） ----------------------------- */
+  function remainingFor(st, p) {
+    // 4 - 自己手牌 - 所有弃牌 - 所有副露；与引擎 getRemaining 的语义一致
+    var rem = new Int8Array(34);
+    for (var k = 0; k < 34; k++) rem[k] = 4;
+    var pl = st.players[p];
+    for (var i = 0; i < pl.hand.length; i++) rem[pl.hand[i]]--;
+    for (var q = 0; q < 4; q++) {
+      var plq = st.players[q];
+      for (var d = 0; d < plq.discards.length; d++) rem[plq.discards[d]]--;
+      for (var m = 0; m < plq.melds.length; m++) {
+        var ts = plq.melds[m].tiles;
+        for (var t = 0; t < ts.length; t++) rem[ts[t]]--;
+      }
+    }
+    for (var j = 0; j < 34; j++) if (rem[j] < 0) rem[j] = 0;
+    return rem;
+  }
+
+  function analysisKey(counts, mc, rem) {
+    var s = mc + '|';
+    for (var i = 0; i < 34; i++) s += counts[i];
+    s += '|';
+    for (var j = 0; j < 34; j++) s += rem ? rem[j] : 0;
+    return s;
+  }
+
+  function analyzeSeat(st, p, variant) {
+    var pl = st.players[p];
+    if (!pl) return null;
+    if (isSichuan(variant) && window.MJSichuan) {
+      var a = MJSichuan.analyzeState(st, p);
+      var r = MJSichuan.recommendState(st, p);
+      // 只有「可出牌」的 14 张等效手牌才把 recommend 当作可执行建议
+      var canDiscard = pl.hand.length === 14 - 3 * pl.melds.length;
+      if (!canDiscard) r = null;
+      return {
+        ana: a || { shanten: null, ukeire: [], ukeireCount: 0, waits: [], missing: 0, dingque: pl.dingque },
+        rec: r || null,
+        mc: pl.melds.length,
+        missing: (a && a.missing) || 0,
+        dingque: (a && a.dingque != null) ? a.dingque : pl.dingque,
+        sichuan: true
+      };
+    }
+    var mc = pl.melds.length, hand = pl.hand, need = 13 - 3 * mc;
+    var rem = remainingFor(st, p);
+    var arr = hand.slice();
+    var rec = null;
+    if (hand.length === need + 1) {
+      rec = MJEngine.recommendDiscard(arr, mc, rem);
+      if (rec && rec.discard != null) {
+        var idx = arr.lastIndexOf(rec.discard);
+        if (idx >= 0) arr.splice(idx, 1);
+      }
+    }
+    var counts = countsOf(arr);
+    var key = analysisKey(counts, mc, rem);
+    var ana = analysisCache.get(key);
+    if (!ana) {
+      ana = MJEngine.analyzeHand(counts, mc, rem);
+      if (analysisCache.size > 1200) analysisCache.clear();
+      analysisCache.set(key, ana);
+    }
+    return { ana: ana, rec: rec, mc: mc, missing: 0, dingque: null };
+  }
+
+  function stateVariant(st) {
+    if (replay.active) return replay.variant;
+    if (live.active) return live.variant;
+    return currentVariant;
+  }
+
+  function isEnded(st, ev, variant) {
+    if (!ev) return false;
+    if (ev.type === 'settle' || ev.type === 'drawGame') return true;
+    if (ev.type === 'win' && !isSichuan(variant)) return true;
+    return false;
+  }
+
+  /* ----------------------------- 顶部状态 ----------------------------- */
+  function updateTopbar(st, ended, variant) {
+    els.variantLabel.textContent = variantMeta(variant).label;
+    els.roundLabel.textContent = roundText(st);
+    if (ended || st.phase === 'ended') els.turnLabel.textContent = '本局结束';
+    else if (st.phase === 'dingque') els.turnLabel.textContent = '定缺中';
+    else els.turnLabel.textContent = windName(st.turn) + ' 行牌';
+    els.wallLabel.textContent = String(st.wallCount);
+  }
+
+  /* ----------------------------- 行 / 建议 / 教学 ----------------------------- */
+  function rowUpdate(p, info, st, ended, variant) {
+    var row = els.playerRows.querySelector('.prow[data-seat="' + p + '"]');
+    if (!row) return;
+    var pl = st.players[p];
+    var dealerEl = row.querySelector('.dealer');
+    if (dealerEl) dealerEl.hidden = (p !== st.dealer);
+    // 每家定缺哪一门：长期标记（定缺选定后一直显示，直到下一局重置）
+    var dqEl = row.querySelector('.dq-chip');
+    if (dqEl) {
+      if (isSichuan(variant) && pl.dingque != null && pl.dingque >= 0 && pl.dingque <= 2) {
+        dqEl.hidden = false;
+        dqEl.className = 'dq-chip dq-' + ['m', 's', 'p'][pl.dingque];
+        dqEl.textContent = '缺' + SUITS[pl.dingque];
+      } else {
+        dqEl.hidden = true;
+        dqEl.textContent = '';
+      }
+    }
+    var b = row.querySelector('.pstat b');
+    var i = row.querySelector('.pstat i');
+    var scoreEl = row.querySelector('.pscore');
+    var score = pl.score || 0;
+    scoreEl.textContent = signed(score);
+    scoreEl.className = 'pscore' + (score > 0 ? ' pos' : score < 0 ? ' neg' : '');
+
+    row.classList.toggle('active', !ended && st.phase !== 'dingque' && st.turn === p);
+    row.classList.remove('tenpai', 'win', 'dark');
+    row.title = '点击切换至' + windName(p) + '视角';
+    b.textContent = '—'; i.textContent = '';
+
+    if (ended) {
+      var winners = [];
+      if (lastEvent && lastEvent.type === 'win') winners = [lastEvent.player];
+      if (lastEvent && lastEvent.type === 'settle') winners = lastEvent.winners || [];
+      if (winners.indexOf(p) >= 0) {
+        row.classList.add('win');
+        b.textContent = '已和';
+        if (lastEvent.type === 'win') i.textContent = scoreSummaryText(lastEvent);
+        else i.textContent = (pl.winCount > 1 ? '×' + pl.winCount : '') + (pl.winCount ? '' : '');
+      } else if (lastEvent && lastEvent.type === 'drawGame') {
+        b.textContent = '荒庄';
+      } else {
+        b.textContent = '—';
+      }
+      return;
+    }
+
+    if (st.phase === 'dingque') { b.textContent = '定缺'; return; }
+
+    if (isSichuan(variant) && hasSichuanWon(pl)) {
+      if (variant !== 'xueliu' || st.turn !== p) {
+        row.classList.add('win');
+        b.textContent = '已和' + (pl.winCount > 1 ? ' ×' + pl.winCount : '');
+        return;
+      }
+    }
+
+    var hidden = !godView && !replay.active && p !== 0 && !(isSichuan(variant) && hasSichuanWon(pl));
+    if (hidden) { row.classList.add('dark'); b.textContent = '暗牌'; return; }
+    if (!info) { b.textContent = '—'; return; }
+
+    if (isSichuan(variant) && info.missing > 0) {
+      b.textContent = '缺' + (SUITS[info.dingque] || '?') + ' ' + info.missing + ' 张';
+      i.textContent = '先打缺门';
+      return;
+    }
+    var a = info.ana || {};
+    var s = a.shanten;
+    if (s == null) { b.textContent = '—'; return; }
+    b.textContent = shantenLabel(s);
+    if (s === 0) {
+      var ws = a.waits || [];
+      if (ws.length) {
+        var wtxt = ws.slice(0, 4).map(function (k) { return MJEngine.KIND_NAMES[k]; }).join('·');
+        i.textContent = '听 ' + wtxt + (ws.length > 4 ? '…' : '');
+        row.title = '点击切换至' + windName(p) + '视角 · 听 ' + ws.map(function (k) { return MJEngine.KIND_NAMES[k]; }).join('、') + '（共 ' + (a.ukeireCount || 0) + ' 张）';
+      } else {
+        i.textContent = '听 ' + (a.ukeireCount || 0) + ' 张';
+      }
+    }
+    else if (s > 0) i.textContent = '进张 ' + (a.ukeireCount || 0) + ' 张';
+    if (s === 0) row.classList.add('tenpai');
+    if (s === -1) row.classList.add('win');
+  }
+
+  function updateAdvice(st, analyses, ended, variant) {
+    var p = st.turn;
+    var info = analyses ? analyses[p] : null;
+    var hiddenActor = !godView && !replay.active && p !== 0 && !(isSichuan(variant) && hasSichuanWon(st.players[p]));
+    if (els.adviceMore) els.adviceMore.hidden = true;
+
+    if (ended) {
+      els.advice.classList.add('waiting');
+      els.adviceTile.textContent = '本局结束';
+      els.adviceSub.textContent = '';
+      return;
+    }
+    if (st.phase === 'dingque') {
+      els.advice.classList.add('waiting');
+      els.adviceTile.textContent = '定缺中…';
+      els.adviceSub.textContent = '四家各选一门要缺的花色';
+      return;
+    }
+
+    if (info && info.rec && info.rec.discard != null && !hiddenActor) {
+      if (els.adviceMore) els.adviceMore.hidden = false;
+      var name = MJEngine.KIND_NAMES[info.rec.discard];
+      els.advice.classList.remove('waiting');
+      if (isSichuan(variant) && info.missing > 0) {
+        els.adviceTile.textContent = '打缺 ' + name;
+        els.adviceSub.textContent = '→ 先清缺门 · 还剩 ' + info.missing + ' 张';
+      } else {
+        var a = info.ana;
+        els.adviceTile.textContent = '打 ' + name;
+        var sub = '→ ' + shantenLabel(a.shanten);
+        if (a.shanten === 0) {
+          var waits = (a.waits || []).slice(0, 5).map(function (k) { return MJEngine.KIND_NAMES[k]; }).join('·');
+          if ((a.waits || []).length > 5) waits += '…';
+          sub += ' · 听 ' + waits + ' · ' + (a.ukeireCount || 0) + ' 张';
+        } else if (a.shanten > 0) {
+          sub += ' · 进张 ' + (a.ukeireCount || 0) + ' 张';
+        }
+        els.adviceSub.textContent = sub;
+      }
+      return;
+    }
+
+    els.advice.classList.add('waiting');
+    if (hiddenActor) {
+      els.adviceTile.textContent = '对手行牌中';
+      els.adviceSub.textContent = '开启「明牌」查看 AI 建议';
+      return;
+    }
+    if (st.phase === 'resolve' || (lastEvent && lastEvent.type === 'discard')) {
+      els.adviceTile.textContent = '等待响应';
+      els.adviceSub.textContent = '其他家 碰 / 杠 / 和';
+    } else if (st.phase === 'draw') {
+      els.adviceTile.textContent = '等待摸牌';
+      els.adviceSub.textContent = windName(p) + ' 行牌';
+    } else {
+      els.adviceTile.textContent = '思考中…';
+      els.adviceSub.textContent = '';
+    }
+  }
+
+  function updateTeach(st, analyses, ended, variant) {
+    if (!teachOn) { els.teachTip.hidden = true; return; }
+    els.teachTip.hidden = false;
+    var txt = '';
+    var p = st.turn;
+    var info = analyses ? analyses[p] : null;
+    if (ended) {
+      txt = lastEvent && lastEvent.type === 'settle'
+        ? '本局已按四川规则结算。查花猪：未和牌且仍带缺门牌；查大叫：未听牌者赔听牌者。'
+        : '本局已结束。可以点「复盘」逐手回看，或点「下一局」继续。';
+    } else if (st.phase === 'dingque') {
+      txt = '四川麻将先定缺：选一门作为缺门，之后必须先打光这门牌。缺门牌不能碰/杠，和牌时不能带缺门牌。';
+    } else if (isSichuan(variant)) {
+      if (info && info.rec && info.rec.discard != null) {
+        if (info.missing > 0) {
+          txt = '定缺后必须先打缺：' + MJEngine.KIND_NAMES[info.rec.discard] + ' 是你缺门牌，还差 ' + info.missing + ' 张。把缺门清光，才方便做牌。';
+        } else {
+          var a = info.ana;
+          txt = '向听 = 还差几步有效进张能听牌；进张 = 能让向听下降的剩余牌数。现在 ' + shantenLabel(a.shanten) + '，进张 ' + (a.ukeireCount || 0) + ' 张。';
+          if (a.shanten === 0) txt += ' 已听牌：' + (a.waits || []).map(function (k) { return MJEngine.KIND_NAMES[k]; }).join('、') + '。';
+          if (variant === 'xueliu' && st.players[p] && st.players[p].won) txt += ' 血流成河：已经和过牌，还能继续和。';
+        }
+      } else {
+        txt = '等待对手行动：看牌河与副露判断安全牌。点任意手牌可看未现张数、和牌概率与 AI 为什么这样打。' + (variant === 'jiajiang' ? ' 夹江幺鸡：一条是赖子（万能），可飞碰/飞杠、不能打出；番型互斥，无鸡×2、每根×2、三幺鸡×8、四幺鸡×32；不设起胡门槛、7 番（128 倍）封顶。' : '');
+      }
+if (variant === 'jiajiang' && info && info.rec) txt += ' 幺鸡可当任意牌（只作听用，不另加鸡番）。';
+    } else {
+      if (info && info.rec && info.rec.discard != null) {
+        var a2 = info.ana;
+        txt = '向听 = 离听牌还差几步；进张 = 能让向听下降的剩余牌数。现在 ' + shantenLabel(a2.shanten) + '（进张 ' + (a2.ukeireCount || 0) + ' 张）。建议打 ' +
+          MJEngine.KIND_NAMES[info.rec.discard] + '，打完 ' + shantenLabel(a2.shanten) + '、进张 ' + (a2.ukeireCount || 0) + ' 张。';
+        if (a2.shanten === 0) txt += ' 已听牌：' + (a2.waits || []).map(function (k) { return MJEngine.KIND_NAMES[k]; }).join('、') + '。';
+      } else {
+        txt = '轮到你时先点手牌看讲解（未现张数 / 和牌概率 / AI 为什么这样打），再点一次或按「打出」确认；别人打出的牌若能吃/碰/杠/和，会弹出选项。';
+      }
+    }
+    els.teachText.textContent = txt;
+
+    // 推荐牌金边
+    if (teachOn && !ended && info && info.rec && info.rec.discard != null) {
+      var hiddenActor = !godView && !replay.active && p !== 0 && !(isSichuan(variant) && hasSichuanWon(st.players[p]));
+      if (!hiddenActor && scene) scene.setHintTile(p, info.rec.discard);
+    } else if (scene) {
+      scene.clearHintTile();
+    }
+  }
+
+  function updateStream(st) {
+    if (!streaming) return;
+    var html = '';
+    for (var p = 0; p < 4; p++) {
+      var sc = (st.players[p] && st.players[p].score) || 0;
+      html += '<span class="score-pill ' + (sc > 0 ? 'pos' : sc < 0 ? 'neg' : '') + '">' + WIND[p] + '<b>' + signed(sc) + '</b></span>';
+    }
+    els.streamScores.innerHTML = html;
+    if (lastLogHtml) els.streamComment.innerHTML = lastLogHtml;
+  }
+
+  function updateAnalysis(stArg) {
+    var st, variant;
+    if (replay.active) {
+      st = replayState || (game && game.state);
+      variant = replay.variant;
+    } else {
+      st = stArg || (game && game.state);
+      variant = live.active ? live.variant : currentVariant;
+    }
+    if (!st) return null;
+    var ended = isEnded(st, lastEvent, variant);
+    var analyses = [null, null, null, null];
+    if (st.phase !== 'dingque') {
+      for (var p = 0; p < 4; p++) {
+        if (ended) continue;
+        var hidden = !godView && !replay.active && p !== 0 && !(isSichuan(variant) && hasSichuanWon(st.players[p]));
+        if (hidden) continue;
+        try { analyses[p] = analyzeSeat(st, p, variant); } catch (e) { console.error(e); }
+      }
+    }
+    for (var q = 0; q < 4; q++) rowUpdate(q, analyses[q], st, ended, variant);
+    updateAdvice(st, analyses, ended, variant);
+    updateTeach(st, analyses, ended, variant);
+    updateTopbar(st, ended, variant);
+    updateStream(st);
+    currentAnalyses = analyses;
+    return analyses;
+  }
+
+  /* ----------------------------- 开局骰子（方位 / 起牌位置） ----------------------------- */
+  function diceSideCounts(variant) { return isSichuan(variant) ? [14, 14, 13, 13] : [17, 17, 17, 17]; }
+  function planFromRolls(dealer, variant, a, b) {
+    dealer = ((dealer || 0) % 4 + 4) % 4;
+    var sc = diceSideCounts(variant);
+    var sumA = a[0] + a[1], sumB = b[0] + b[1];
+    var seat = (dealer + sumA - 1) % 4;
+    var offset = (sumB - 1) % sc[seat];
+    return { a: a, b: b, sumA: sumA, sumB: sumB, seat: seat, offset: offset, dealer: dealer };
+  }
+  function makeDicePlan(dealer, variant) {
+    var a = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)];
+    var b = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)];
+    return planFromRolls(dealer, variant, a, b);
+  }
+  function normalizeDicePlan(plan, dealer, variant) {
+    if (plan && Array.isArray(plan.a) && plan.a.length === 2 && Array.isArray(plan.b) && plan.b.length === 2) {
+      return planFromRolls(plan.dealer != null ? plan.dealer : dealer, variant,
+        [plan.a[0] | 0, plan.a[1] | 0], [plan.b[0] | 0, plan.b[1] | 0]);
+    }
+    return planFromRolls(dealer, variant, [3, 4], [2, 5]);
+  }
+  function updateDiceCallout(info) {
+    if (!els.diceCallout) return;
+    if (!info || info.stage === 'done') { els.diceCallout.hidden = true; return; }
+    if (info.stage === 'roll1' || info.stage === 'roll2') Sound.diceRoll();
+    else if (info.stage === 'rolled1' || info.stage === 'rolled2') Sound.diceLand();
+    else if (info.stage === 'deal') Sound.deal();
+    var plan = pendingDicePlan;
+    if (!plan) { els.diceCallout.hidden = true; return; }
+    var seatName = windName(plan.seat);
+    var html = '';
+    if (info.stage === 'roll1') {
+      html = '<span class="dc-dice">🎲 🎲</span>第一次掷骰 · <b>' + windName(plan.dealer) + '</b> 掷出 <b>' +
+        plan.a[0] + ' + ' + plan.a[1] + ' = ' + plan.sumA + '</b> 点 <span class="dc-arrow">→</span> 起牌方位：<b>' + seatName + '</b>';
+    } else if (info.stage === 'roll2') {
+      html = '<span class="dc-dice">🎲 🎲</span>第二次掷骰 · <b>' +
+        plan.b[0] + ' + ' + plan.b[1] + ' = ' + plan.sumB + '</b> 点 <span class="dc-arrow">→</span> 从 <b>' +
+        seatName + '</b> 牌墙起数第 <b>' + (plan.offset + 1) + '</b> 墩开牌';
+    } else if (info.stage === 'rolled2') {
+      html = '开牌方位确定：<b>' + seatName + '</b> 牌墙 · 起数第 <b>' + (plan.offset + 1) + '</b> 墩' +
+        '<span class="dc-sub">从开牌点起逆时针抓牌 · 每家 13 张 · 庄家 ' + windName(plan.dealer) + ' 先摸</span>';
+    } else if (info.stage === 'deal') {
+      html = '开牌！从 <b>' + seatName + '</b> 牌墙第 <b>' + (plan.offset + 1) + '</b> 墩起，逆时针抓牌…';
+    } else {
+      return;
+    }
+    els.diceCallout.innerHTML = html;
+    els.diceCallout.hidden = false;
+  }
+
+  /* ----------------------------- 点牌查看：还剩多少张 / 和牌概率 / AI 为什么这样打 ----------------------------- */
+  // 张数统计口径：当前行动者的可见信息（自己的手牌 + 四家弃牌 + 四家副露；不含对手暗手）
+  // 这样「未现」、引擎的进张数、和牌概率模拟用的是同一套信息，和 AI 看到的一致（明牌模式也按此口径）。
+  function seenParts(st, kind, actor) {
+    var hand = 0, disc = 0, meld = 0;
+    var pl = st.players[actor];
+    if (pl) hand = kindCount(pl.hand, kind);
+    for (var p = 0; p < 4; p++) {
+      var plq = st.players[p];
+      if (!plq) continue;
+      disc += kindCount(plq.discards, kind);
+      for (var m = 0; m < plq.melds.length; m++) {
+        var ts = plq.melds[m].tiles || [];
+        for (var t = 0; t < ts.length; t++) if (ts[t] === kind) meld++;
+      }
+    }
+    return { hand: hand, disc: disc, meld: meld, total: hand + disc + meld };
+  }
+
+  // 模拟「打出这张后」的向听/进张（14 张等效手牌才可算）
+  function candidateAnalysis(st, actor, kind, variant) {
+    var pl = st.players[actor];
+    if (!pl) return null;
+    var mc = pl.melds.length;
+    if (pl.hand.length !== 14 - 3 * mc) return null;
+    var i = pl.hand.lastIndexOf(kind);
+    if (i < 0) return null;
+    if (isSichuan(variant) && window.MJSichuan) {
+      var cs = clone(st);
+      cs.players[actor].hand.splice(i, 1);
+      cs.players[actor].discards.push(kind);
+      try {
+        var a = MJSichuan.analyzeState(cs, actor);
+        return { ana: a, rem: remainingFor(st, actor) };
+      } catch (e) { console.error(e); return null; }
+    }
+    var arr = pl.hand.slice();
+    arr.splice(i, 1);
+    var rem = remainingFor(st, actor);
+    var counts = countsOf(arr);
+    var key = analysisKey(counts, mc, rem);
+    var ana = analysisCache.get(key);
+    if (!ana) {
+      ana = MJEngine.analyzeHand(counts, mc, rem);
+      if (analysisCache.size > 1200) analysisCache.clear();
+      analysisCache.set(key, ana);
+    }
+    return { ana: ana, rem: rem };
+  }
+
+  // 「未现」牌池：明牌/复盘用真实牌墙剩余；暗牌用自己可见信息（含对手暗手）的未知牌
+  function poolFor(st, actor, reveal) {
+    if (!reveal) return remainingFor(st, actor);
+    var rem = new Int8Array(34);
+    for (var k = 0; k < 34; k++) rem[k] = 4;
+    for (var p = 0; p < 4; p++) {
+      var pl = st.players[p];
+      if (!pl) continue;
+      for (var i = 0; i < pl.hand.length; i++) rem[pl.hand[i]]--;
+      for (var d = 0; d < pl.discards.length; d++) rem[pl.discards[d]]--;
+      for (var m = 0; m < pl.melds.length; m++) {
+        var ts = pl.melds[m].tiles || [];
+        for (var t = 0; t < ts.length; t++) rem[ts[t]]--;
+      }
+    }
+    for (var j = 0; j < 34; j++) if (rem[j] < 0) rem[j] = 0;
+    return rem;
+  }
+
+  function weightedDraw(pool, rng) {
+    var total = 0, k;
+    for (k = 0; k < 34; k++) total += pool[k];
+    if (total <= 0) return -1;
+    var r = (rng || Math.random)() * total;
+    for (k = 0; k < 34; k++) {
+      r -= pool[k];
+      if (r < 0) { pool[k]--; return k; }
+    }
+    for (k = 33; k >= 0; k--) if (pool[k] > 0) { pool[k]--; return k; }
+    return -1;
+  }
+
+  function hashStr(s) {
+    var h = 2166136261 >>> 0;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  // 固定种子：同一局面 + 同一张牌 + 同一轮次 → 模拟结果可复现（「再模拟」把轮次 +1 换一组随机数）
+  function simSeedOf(st, actor, kind, variant, nonce) {
+    var s = variant + '|' + actor + '|' + kind + '|' + nonce + '|' + (st.wallCount || 0) + '|' + (st.round || 0);
+    var pl = st.players[actor];
+    s += '|H' + pl.hand.slice().sort(function (a, b) { return a - b; }).join(',');
+    for (var p = 0; p < 4; p++) {
+      var q = st.players[p];
+      s += '|' + q.discards.join(',') + '|';
+      for (var m = 0; m < q.melds.length; m++) s += q.melds[m].type + ':' + q.melds[m].tiles.join(',') + '/';
+      s += '|S' + q.score;
+    }
+    s += '|DQ' + st.players.map(function (x) { return x.dingque; }).join(',');
+    return hashStr(s) || 1;
+  }
+
+  // 和牌概率：从当前手牌出发，按 AI 最优弃牌做 N 次随机摸打模拟（不计对手和牌/副露，仅供参考）
+  function estimateWin(st, actor, variant, baseAna, selectedKind) {
+    if (!baseAna || baseAna.shanten == null) return null;
+    var active = 4;
+    if (isSichuan(variant) && variant !== 'xueliu') {
+      active = 0;
+      for (var q = 0; q < 4; q++) if (!hasSichuanWon(st.players[q])) active++;
+      active = Math.max(1, active);
+    }
+    var turns = Math.max(0, Math.round((st.wallCount || 0) / active));
+    var baseShanten = baseAna.shanten;
+    var pl = st.players[actor];
+    var mc = pl.melds.length;
+    var isSz = isSichuan(variant);
+    // 与进张同一个信息口径：当前行动者可见的未现牌（自己的手牌 + 弃牌 + 副露之外的牌；不含对手暗手）
+    var basePool = remainingFor(st, actor);
+    var unknown = 0;
+    for (var k0 = 0; k0 < 34; k0++) unknown += basePool[k0];
+    var nonce = simNonce || 0;
+    var seed = simSeedOf(st, actor, selectedKind, variant, nonce);
+    var rng = mulberry32(seed);
+    if (baseShanten < 0) {
+      return { win: 1, tenpai: 1, turns: turns, sims: 0, wins: 0, tenpaiOnly: 0, none: 0, outcomes: [], unknown: unknown, active: active, baseShanten: baseShanten, seed: seed, nonce: nonce };
+    }
+    var sims = 160, wins = 0, reached = 0, outcomes = [];
+    if (!isSz) {
+      var handBase = pl.hand.slice();
+      var hi = handBase.lastIndexOf(selectedKind);
+      if (hi >= 0) handBase.splice(hi, 1);
+      for (var sim = 0; sim < sims; sim++) {
+        var hand = handBase.slice();
+        var pool = Array.from(basePool);
+        var tp = baseShanten === 0;
+        var won = false;
+        for (var t = 0; t < turns; t++) {
+          var dk = weightedDraw(pool, rng);
+          if (dk < 0) break;
+          hand.push(dk);
+          if (MJEngine.isWinningHand(hand, mc)) { won = true; break; }
+          var rec = MJEngine.recommendDiscard(hand, mc, pool);
+          var dd = rec && rec.discard != null ? rec.discard : hand[hand.length - 1];
+          var di = hand.lastIndexOf(dd);
+          if (di >= 0) hand.splice(di, 1);
+          if (rec && rec.shanten != null && rec.shanten <= 0) tp = true;
+        }
+        if (won) { wins++; reached++; outcomes.push('win'); }
+        else if (tp) { reached++; outcomes.push('tenpai'); }
+        else outcomes.push('none');
+      }
+    } else {
+      var base = clone(st);
+      var hh = base.players[actor].hand;
+      var si = hh.lastIndexOf(selectedKind);
+      if (si >= 0) { hh.splice(si, 1); base.players[actor].discards.push(selectedKind); }
+      for (var sim2 = 0; sim2 < sims; sim2++) {
+        var cs = clone(base);
+        cs.turn = actor;
+        var tps = baseShanten === 0;
+        var won2 = false;
+        for (var t2 = 0; t2 < turns; t2++) {
+          var pool2 = remainingFor(cs, actor);
+          var dk2 = weightedDraw(pool2, rng);
+          if (dk2 < 0) break;
+          cs.players[actor].hand.push(dk2);
+          cs.wallCount = Math.max(0, (cs.wallCount || 0) - 1);
+          var a2 = MJSichuan.analyzeState(cs, actor);
+          if (a2 && a2.shanten != null && a2.shanten < 0) { won2 = true; break; }
+          var r2 = MJSichuan.recommendState(cs, actor);
+          var dd2 = r2 && r2.discard != null ? r2.discard : null;
+          if (dd2 == null) dd2 = cs.players[actor].hand[cs.players[actor].hand.length - 1];
+          var idx2 = cs.players[actor].hand.lastIndexOf(dd2);
+          if (idx2 >= 0) cs.players[actor].hand.splice(idx2, 1);
+          cs.players[actor].discards.push(dd2);
+          if (r2 && r2.shanten != null && r2.shanten <= 0) tps = true;
+        }
+        if (won2) { wins++; reached++; outcomes.push('win'); }
+        else if (tps) { reached++; outcomes.push('tenpai'); }
+        else outcomes.push('none');
+      }
+    }
+    return {
+      win: wins / sims, tenpai: reached / sims, turns: turns, sims: sims,
+      wins: wins, tenpaiOnly: reached - wins, none: sims - reached, outcomes: outcomes,
+      unknown: unknown, active: active, baseShanten: baseShanten, seed: seed, nonce: nonce
+    };
+  }
+
+  function waitsPhrase(x) {
+    if (!x) return '';
+    var ws = x.waits || [];
+    if ((x.shanten === 0 || x.shanten == null) && ws.length) {
+      return '，听 <b>' + ws.slice(0, 5).map(function (k) { return MJEngine.KIND_NAMES[k]; }).join('·') +
+        (ws.length > 5 ? '…' : '') + '</b>（' + (x.ukeireCount || 0) + ' 张）';
+    }
+    return '';
+  }
+
+  function zoneLabel(seat, zone) {
+    if (zone === 'hand') return seat === 0 ? '你的手牌' : windName(seat) + ' 手牌';
+    if (zone === 'discard') return windName(seat) + ' 牌河';
+    return windName(seat) + ' 副露';
+  }
+
+  function insChip(label, val, cls) {
+    return '<span class="is-chip ' + (cls || '') + '"><span>' + label + '</span><b>' + val + '</b></span>';
+  }
+
+  function syncCandidateButtons() {
+    if (!els.decActions) return;
+    Array.prototype.forEach.call(els.decActions.querySelectorAll('.dec-btn.tilebtn'), function (b) {
+      b.classList.toggle('sel', !!(inspect.sel && !inspect.sel.hidden && inspect.sel.zone === 'hand' && +b.dataset.tile === inspect.sel.kind));
+    });
+  }
+
+  function clearInspector() {
+    inspect.active = false;
+    inspect.sel = null;
+    inspect.ctx = null;
+    simNonce = 0;
+    if (els.inspector) els.inspector.hidden = true;
+    if (els.insMore) els.insMore.hidden = true;
+    closeDetailModal();
+    if (scene) scene.clearSelectedTile();
+    syncCandidateButtons();
+  }
+
+  function showInspector(info) {
+    if (!info) return;
+    if (info.hidden) {
+      inspect.active = true;
+      inspect.sel = { hidden: true, seat: info.seat, zone: info.zone };
+      els.insTile.className = 'ins-tile tn';
+      els.insTile.textContent = '暗牌';
+      els.insZone.textContent = info.zone === 'hand' ? windName(info.seat) + ' 手牌' : '';
+      els.insRemain.innerHTML = '对手暗牌 · 开启「明牌」后可查看牌张、未现张数与 AI 讲解';
+      els.insStats.innerHTML = '';
+      els.insWhy.innerHTML = '<span class="iw-k">提示</span>暗牌模式下不能查看对手手牌；开启「明牌」即可。';
+      els.insActions.innerHTML = '';
+      els.insMore.hidden = true;
+      inspect.ctx = null;
+      els.inspector.hidden = false;
+      if (scene) scene.clearSelectedTile();
+      syncCandidateButtons();
+      return;
+    }
+    var st, variant;
+    if (replay.active) { st = replayState; variant = replay.variant; }
+    else if (live.active) { st = live.state || (game && game.state); variant = live.variant; }
+    else { st = game && game.state; variant = currentVariant; }
+    if (!st) return;
+    var actor = st.turn != null ? st.turn : 0;
+    var kind = info.kind;
+    var name = MJEngine.KIND_NAMES[kind];
+    var sp = seenParts(st, kind, actor);
+    var seen = sp.total;
+    var remain = Math.max(0, 4 - seen);
+    inspect.active = true;
+    inspect.sel = { kind: kind, seat: info.seat, zone: info.zone, hidden: false };
+    els.insTile.className = 'ins-tile tn ' + suitClass(kind);
+    els.insTile.textContent = name;
+    els.insZone.textContent = zoneLabel(info.seat, info.zone);
+    els.insRemain.innerHTML = '未现 <b>' + remain + '</b> 张 · 已现 ' + seen + ' 张' +
+      ' <span class="ir-dim">' + (actor === 0 ? '按你的可见信息' : '按' + windName(actor) + '可见信息') + '</span>';
+
+    var pd = pendingDecision ? pendingDecision.ev : null;
+    var legalKinds = null;
+    if (pd && pd.kind === 'discard') {
+      legalKinds = (pd.options && pd.options.legalTiles && pd.options.legalTiles.length) ? pd.options.legalTiles : null;
+    }
+    var isActorHand = info.zone === 'hand' && info.seat === actor;
+    var notLegal = false;
+    var cand = null;
+    if (isActorHand) {
+      if (legalKinds && legalKinds.indexOf(kind) < 0) notLegal = true;
+      else cand = candidateAnalysis(st, actor, kind, variant);
+    }
+    // 点牌时按当前 state 现算该行动者的分析（比缓存的 currentAnalyses 更稳，避免动画/事件边界错位）
+    var curInfo = null;
+    var hiddenActor = !godView && !replay.active && actor !== 0 && !(isSichuan(variant) && hasSichuanWon(st.players[actor]));
+    if (!hiddenActor && st.phase !== 'dingque' && st.phase !== 'ended') {
+      try { curInfo = analyzeSeat(st, actor, variant); } catch (e) { console.error(e); }
+    }
+    var rec = curInfo && curInfo.rec && curInfo.rec.discard != null ? curInfo.rec : null;
+    var recName = rec ? MJEngine.KIND_NAMES[rec.discard] : null;
+
+    var statsHtml = '';
+    var est = null;
+    if (cand && cand.ana) {
+      var a = cand.ana;
+      var s = a.shanten;
+      if (isSichuan(variant) && a.missing > 0) {
+        statsHtml += insChip('若打此张', '还缺 ' + a.missing + ' 张', 'warn');
+      } else if (s != null) {
+        statsHtml += insChip('若打此张', shantenLabel(s), s <= 0 ? 'good' : 'gold');
+        if (s === 0) {
+          var wl = (a.waits || []).map(function (k) { return MJEngine.KIND_NAMES[k]; });
+          statsHtml += insChip('听', wl.length ? wl.slice(0, 4).join('·') + (wl.length > 4 ? '…' : '') : '—', 'gold');
+          statsHtml += insChip('听牌张数', (a.ukeireCount || 0) + ' 张', 'good');
+        } else if (s > 0) {
+          statsHtml += insChip('进张', (a.ukeireCount || 0) + ' 张', 'gold');
+        }
+        est = estimateWin(st, actor, variant, a, kind);
+        if (est) {
+          statsHtml += insChip('和牌概率 ≈', Math.round(est.win * 100) + '%', est.win >= 0.2 ? 'good' : 'gold');
+          if (s > 0) statsHtml += insChip('听牌概率 ≈', Math.round(est.tenpai * 100) + '%', '');
+        }
+      }
+    } else if (notLegal) {
+      statsHtml += insChip('当前不能打', '定缺：先打缺门牌', 'warn');
+    }
+    els.insStats.innerHTML = statsHtml;
+
+    var why = '';
+    var stillMissing = !!(cand && isSichuan(variant) && cand.ana && cand.ana.missing > 0);
+    if (rec) {
+      if (stillMissing) {
+        why = '<span class="iw-k">AI 为什么这样打</span>定缺优先：AI 建议打 <b>' + recName + '</b>' +
+          (rec.discard === kind ? '（就是这张）' : '') + '。';
+        why += '<br>打 <b>' + name + '</b> 后还缺 <b>' + cand.ana.missing + ' 张</b>缺门牌；清光缺门后才进入向听 / 听牌计算，所以现在先不估算和牌概率。';
+        if (rec.discard !== kind) why += ' 缺门牌内部也按向听 → 进张 → 牌感排序，' + recName + ' 能让清缺更顺、后续更快听牌。';
+      } else if (cand && !notLegal && rec.discard === kind) {
+        why = '<span class="iw-k">AI 为什么这样打</span>AI 也建议打 <b>' + name + '</b>：打后 ' +
+          shantenLabel(cand.ana.shanten) + '、进张 <b>' + (cand.ana.ukeireCount || 0) + ' 张</b>' + waitsPhrase(cand.ana) + '。' +
+          '这是当前向听最低、进张最多的选择，所以 AI 选它。';
+      } else if (cand && !notLegal) {
+        var cs = cand.ana.shanten, rs = rec.shanten;
+        var cu = cand.ana.ukeireCount || 0, ru = rec.ukeireCount || 0;
+        why = '<span class="iw-k">AI 为什么这样打</span>AI 建议打 <b>' + recName + '</b>：打后 ' +
+          shantenLabel(rs) + '、进张 <b>' + ru + ' 张</b>' + waitsPhrase(rec) + '。';
+        why += '<br>你点的 <b>' + name + '</b>：打后 ' + shantenLabel(cs) + '、进张 ' + cu + ' 张' + waitsPhrase(cand.ana) + '。';
+        if (cs != null && rs != null) {
+          if (cs > rs) why += '向听多了 ' + (cs - rs) + ' 手，离听牌更远，所以 AI 不选它。';
+          else if (cs === rs && cu < ru) why += '向听相同，但有效进张少了 ' + (ru - cu) + ' 张，摸到有用牌的机会更小，所以 AI 不选它。';
+          else if (cs === rs && cu > ru) why += '虽然进张更多，但 AI 的牌感评分 / 番数潜力更偏向 ' + recName + '（本演示 AI 以向听→进张→番数潜力为主）。';
+          else if (cs < rs) why += '向听更少，但进张 / 番数潜力不如推荐；本演示 AI 以向听→进张为主。';
+        }
+      } else if (notLegal) {
+        why = '<span class="iw-k">AI 为什么这样打</span>当前必须先打缺门牌（还差 ' + ((curInfo && curInfo.missing) || 0) +
+          ' 张），你点的 <b>' + name + '</b> 暂时不能打；AI 建议打 <b>' + recName + '</b>。';
+      } else if (isActorHand) {
+        why = '<span class="iw-k">AI 为什么这样打</span>AI 本手建议打 <b>' + recName + '</b>：' +
+          (rec.reason ? rec.reason + '。' : '') + (rec.discard === kind ? '就是这张。' : '不是这张。');
+      } else {
+        why = '<span class="iw-k">AI 本手建议</span>当前行动者 <b>' + windName(actor) + '</b>：打 <b>' + recName + '</b>，' +
+          shantenLabel(rec.shanten) + ' · 进张 ' + (rec.ukeireCount || 0) + ' 张' + waitsPhrase(rec) +
+          '。点行动者的手牌可看「为什么打这张 / 为什么不打那张」。';
+      }
+    } else if (notLegal) {
+      why = '<span class="iw-k">当前不能打</span>定缺阶段必须先打缺门牌；这张暂时不能打出。';
+    } else if (isSichuan(variant) && curInfo && curInfo.missing > 0) {
+      why = '<span class="iw-k">定缺提示</span>' + windName(actor) + ' 还要先打 ' + curInfo.missing + ' 张缺门牌；点自己的手牌可看模拟打出的向听与和牌概率。';
+    } else if (cand) {
+      why = '<span class="iw-k">若打这张</span>现在不是可出牌的回合；这是按当前手牌模拟打出后的结果。';
+    } else {
+      why = '<span class="iw-k">牌张信息</span>当前行动者：<b>' + windName(actor) + '</b>。点手牌可查看未现张数、和牌概率与 AI 讲解。';
+    }
+    if (est) {
+      why += '<span class="iw-note">概率为简化估算：按当前手牌与剩余牌墙约 ' + est.turns + ' 次摸牌，用 AI 最优弃牌做了 ' +
+        est.sims + ' 次随机摸打模拟（固定随机种子，可复现）；不计对手和牌与副露，仅供参考。</span>';
+    }
+    if (paused && !pendingDecision) why += '<span class="iw-note">已暂停，方便查看 · 点「继续」或按空格恢复。</span>';
+    els.insWhy.innerHTML = why;
+
+    els.insActions.innerHTML = '';
+    if (pd && pd.kind === 'discard' && isActorHand && !notLegal && cand) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'dec-btn primary';
+      btn.innerHTML = '打出 <span class="tn ' + suitClass(kind) + '">' + name + '</span>';
+      btn.addEventListener('click', function () { Sound.ui(); finishDecision({ type: 'discard', tile: kind }); });
+      els.insActions.appendChild(btn);
+      var tip = document.createElement('span');
+      tip.className = 'ins-tip';
+      tip.textContent = '再点一次这张牌也可打出';
+      els.insActions.appendChild(tip);
+    }
+    inspect.ctx = {
+      kind: kind, name: name, actor: actor, actorName: windName(actor), seat: info.seat, zone: info.zone,
+      isActorHand: isActorHand, notLegal: notLegal, seen: seen, remain: remain, seenParts: sp,
+      hasCand: !!cand, shanten: cand ? cand.ana.shanten : null, missing: cand ? (cand.ana.missing || 0) : 0,
+      ukeire: cand ? (cand.ana.ukeire || []).slice() : [], waits: cand ? (cand.ana.waits || []).slice() : [],
+      ukeireCount: cand ? (cand.ana.ukeireCount || 0) : 0,
+      pool: cand && cand.rem ? Array.from(cand.rem) : null,
+      est: est, rec: rec, recName: recName, variant: variant, whyHtml: why,
+      wallCount: st.wallCount, active: est ? est.active : null
+    };
+    els.insMore.hidden = false;
+    els.inspector.hidden = false;
+    if (scene) scene.setSelectedTile(info.zone === 'hand' ? info.seat : null, kind);
+    syncCandidateButtons();
+  }
+
+  function handleTileInspect(info) {
+    if (!info || streaming || replay.active || !scene) return;
+    if (info.hidden) {
+      if (!pendingDecision && !paused) setPaused(true);
+      Sound.ui();
+      showInspector(info);
+      return;
+    }
+    var pd = pendingDecision ? pendingDecision.ev : null;
+    if (pd && pd.kind === 'discard' && info.zone === 'hand' && info.seat === pd.player) {
+      var legal = (pd.options && pd.options.legalTiles && pd.options.legalTiles.length) ? pd.options.legalTiles : null;
+      if (legal && legal.indexOf(info.kind) < 0) {
+        Sound.ui();
+        showInspector(info);
+        return;
+      }
+      var same = inspect.sel && !inspect.sel.hidden && inspect.sel.kind === info.kind &&
+        inspect.sel.seat === info.seat && inspect.sel.zone === 'hand';
+      if (same) { Sound.ui(); finishDecision({ type: 'discard', tile: info.kind }); return; }
+      Sound.ui();
+      showInspector(info);
+      return;
+    }
+    // 观战 / 教学时点牌即暂停，方便看张数与 AI 讲解
+    if (!pendingDecision && !paused) setPaused(true);
+    Sound.ui();
+    showInspector(info);
+  }
+
+  /* ----------------------------- 数据详情弹窗：这数据是怎么算出来的 ----------------------------- */
+  function detailSec(title, inner) {
+    return '<div class="det-sec"><div class="det-h">' + title + '</div>' + inner + '</div>';
+  }
+
+  function openDetailModal() {
+    var c = inspect.ctx;
+    if (!c) { toast('先点一张牌，再看数据详情'); return; }
+    els.detailTitle.innerHTML = '数据 · <span class="tn ' + suitClass(c.kind) + '">' + c.name + '</span>';
+    var h = '';
+    // ① 张数
+    var sp = c.seenParts;
+    h += detailSec('① 张数：未现 ' + c.remain + ' 张 · 已现 ' + c.seen + ' 张',
+      '<div class="det-p">每种牌共 <b>4</b> 张。已现 = 当前行动者（' + c.actorName + '）自己的手牌中该牌 + 四家弃牌中该牌 + 四家副露中该牌。</div>' +
+      '<div class="det-kv"><span class="is-chip">行动者手牌 <b>' + sp.hand + '</b></span><span class="is-chip">四家弃牌 <b>' + sp.disc + '</b></span><span class="is-chip">四家副露 <b>' + sp.meld + '</b></span><span class="is-chip">已现合计 <b>' + c.seen + '</b></span><span class="is-chip">未现 <b>4 − ' + c.seen + ' = ' + c.remain + '</b></span></div>' +
+      '<span class="det-note">口径：按<b>当前行动者</b>的可见信息统计（自己的手牌 + 全部弃牌 + 副露），<b>不含对手暗手</b>；明牌模式下也按这个口径，这样「未现 / 进张 / 概率」与 AI 掌握的信息一致，能互相对上。界面上能看见的对手明牌不算进已现。</span>'
+    );
+    // ② 向听 / 进张
+    if (!c.isActorHand) {
+      h += detailSec('② 若打这张：不在当前行动者手里',
+        '<div class="det-p">这张牌属于' + zoneLabel(c.seat, c.zone) + '，不是当前行动者（' + c.actorName + '）的手牌，所以不计算「若打这张」的向听 / 进张 / 概率。</div>' +
+        (c.rec ? '<div class="det-p">AI 本手建议：打 <b>' + c.recName + '</b> · ' + shantenLabel(c.rec.shanten) + ' · 进张 ' + (c.rec.ukeireCount || 0) + ' 张' + waitsPhrase(c.rec) + '。</div>' : '') +
+        '<span class="det-note">点当前行动者（' + c.actorName + '）的手牌，就能看「AI 为什么打这张 / 为什么不打那张」的逐项对比。</span>');
+    } else if (c.notLegal) {
+      h += detailSec('② 若打这张：当前不能打（定缺）',
+        '<div class="det-p">你点的 <b>' + c.name + '</b> 不是当前合法出牌：四川定缺后必须先打缺门牌（还差 ' + (c.missing || 0) + ' 张）。</div>' +
+        (c.rec ? '<div class="det-p">AI 建议打 <b>' + c.recName + '</b>；清光缺门牌后，向听 / 进张 / 和牌概率才会开始计算。</div>' : ''));
+    } else if (c.hasCand && c.shanten == null && c.missing > 0) {
+      h += detailSec('② 若打这张：还缺 ' + c.missing + ' 张缺门牌',
+        '<div class="det-p">打掉 <b>' + c.name + '</b> 后，手里仍有缺门牌。四川规则下缺门牌清光之前 <b>missing &gt; 0</b>，向听记为「无」，进张为 0，也不做概率模拟。</div>' +
+        '<span class="det-note">这是引擎 analyzeState 的约定：missing &gt; 0 的 13 张手牌返回 shanten=null、空 ukeire/waits。先清缺，再看向听。</span>');
+    } else if (c.hasCand && c.shanten != null) {
+      var tiles = '';
+      var list = c.ukeire || [];
+      var sum = 0;
+      if (list.length && c.pool) {
+        list.forEach(function (k) {
+          var cnt = c.pool[k] || 0; sum += cnt;
+          tiles += '<span class="det-tile"><span class="tn ' + suitClass(k) + '">' + MJEngine.KIND_NAMES[k] + '</span><b>×' + cnt + '</b></span>';
+        });
+      }
+      h += detailSec('② 若打这张：' + shantenLabel(c.shanten) + ' · 进张 ' + c.ukeireCount + ' 张',
+        '<div class="det-p"><b>' + c.name + '</b> 打掉后，按 13 张等效手牌（扣除副露）计算：<b>' + shantenLabel(c.shanten) + '</b>。向听 = 还差几步有效摸牌能听牌（0 = 听牌，-1 = 已和）。</div>' +
+        (list.length ? '<div class="det-p">进张 = 所有能让向听下降的牌 × 各自的未现张数（同一套行动者可见口径）：</div><div class="det-tiles">' + tiles + '</div><div class="det-p">逐项相加 = <b>' + sum + ' 张</b>（引擎给出 ' + c.ukeireCount + ' 张' + (sum === c.ukeireCount ? '，一致' : '') + '）。</div>' : '<div class="det-p">当前没有有效进张（进张 0 张）。</div>') +
+        (c.shanten === 0 && c.waits.length ? '<div class="det-p">已听牌：听 ' + c.waits.map(function (k) { return MJEngine.KIND_NAMES[k]; }).join('、') + '（' + c.ukeireCount + ' 张）。</div>' : '') +
+        '<span class="det-note">向听 / 进张不是模拟出来的，是引擎精确算的：推倒胡 MJEngine.analyzeHand；四川 / 夹江幺鸡 MJSichuan.analyzeState（已计入定缺限制、幺鸡万能牌、番数门槛；夹江幺鸡的向听是近似，听张是精确活张）。</span>');
+    } else {
+      h += detailSec('② 若打这张', '<div class="det-p">当前不是可出牌的 14 张等效手牌（还在等待摸牌 / 已和 / 定缺中），所以不计算「若打这张」。</div>');
+    }
+    // ③ 和牌概率 / 听牌概率
+    if (c.est && c.hasCand && c.shanten != null && !(c.missing > 0)) {
+      var e = c.est;
+      var grid = '';
+      (e.outcomes || []).forEach(function (o, i) {
+        grid += '<span class="det-outcome ' + o + '" title="第 ' + (i + 1) + ' 次模拟：' + (o === 'win' ? '和牌' : o === 'tenpai' ? '听牌但未和' : '未听') + '"></span>';
+      });
+      var formula = '每次：从 <b>' + e.unknown + '</b> 张未现牌中，按各牌剩余张数加权随机摸 1 张 → 能和就记「和」 → 不能和就用 AI 推荐弃牌（与实局 AI 同一套 recommendState / recommendDiscard） → 到达听牌记「听」。最多摸 <b>' + e.turns + '</b> 次。';
+      h += detailSec('③ 和牌概率 ≈ ' + Math.round(e.win * 100) + '% · 听牌概率 ≈ ' + Math.round(e.tenpai * 100) + '%',
+        '<div class="det-p">这不是查表 / 拍脑袋，是一次 <b>' + e.sims + ' 次随机摸打模拟（蒙特卡洛）</b>：</div>' +
+        '<div class="det-formula">' + formula + '</div>' +
+        '<div class="det-kv"><span class="is-chip">模拟次数 <b>' + e.sims + '</b></span><span class="is-chip">每次摸牌次数 <b>' + e.turns + '</b>（牌墙 ' + c.wallCount + ' ÷ 在局 ' + e.active + ' 人）</span><span class="is-chip">未现牌池 <b>' + e.unknown + ' 张</b></span><span class="is-chip">和 <b>' + e.wins + '</b> 次</span><span class="is-chip">只听未和 <b>' + e.tenpaiOnly + '</b> 次</span><span class="is-chip">未听 <b>' + e.none + '</b> 次</span></div>' +
+        '<div class="det-kv"><span class="is-chip">随机种子 <b>0x' + (e.seed >>> 0).toString(16) + '</b></span><span class="is-chip">轮次 <b>' + e.nonce + '</b></span><span class="is-chip">同一局面重复点这张 → 同一结果</span></div>' +
+        '<div class="det-p">逐次结果（从左到右 = 第 1..' + e.sims + ' 次）：</div><div class="det-outcomes">' + grid + '</div>' +
+        '<div class="det-legend"><span><i class="lg-win"></i>和牌 ' + e.wins + '</span><span><i class="lg-tenpai"></i>听牌未和 ' + e.tenpaiOnly + '</span><span><i class="lg-none"></i>未听 ' + e.none + '</span></div>' +
+        '<div class="det-p">和牌概率 = 和牌次数 ÷ ' + e.sims + ' ≈ <b>' + Math.round(e.win * 100) + '%</b>；听牌概率 =（和牌 + 听牌未和）÷ ' + e.sims + ' ≈ <b>' + Math.round(e.tenpai * 100) + '%</b>。</div>' +
+        '<div class="det-actions"><button type="button" class="tr-btn" id="detailRerun">再模拟 ' + e.sims + ' 次</button><span>每次重新随机，数字会有 ±几% 起伏</span></div>' +
+        '<span class="det-note">口径与局限：① 按当前行动者可见的未现牌池；② 只模拟<b>你自己摸打</b>，<b>不计对手和牌、对手碰 / 杠 / 副露、你的回合外响应</b>，也不模拟未来碰杠改变摸牌数；③ 推倒胡每一步用 isWinningHand / recommendDiscard；四川 / 夹江幺鸡每一步克隆 state 调 analyzeState / recommendState（含定缺、幺鸡与起胡番数）；④ 摸牌次数是牌墙 ÷ 在局人数取整，实际会因副露 / 流局变化；⑤ 听牌后的和牌沿用模拟中实际摸牌，不是独立公式。仅用于比较不同打法的相对好坏，<b>不是真实胜率</b>。</span>'
+      );
+    } else if (c.hasCand && c.shanten != null && c.missing > 0) {
+      h += detailSec('③ 和牌概率 / 听牌概率', '<div class="det-p">还在定缺清缺阶段（还缺 ' + c.missing + ' 张），暂无向听 / 听牌，不做概率模拟；清光缺门后再看。</div>');
+    } else {
+      h += detailSec('③ 和牌概率 / 听牌概率', '<div class="det-p">这张牌不在当前行动者手里，或当前不算「若打此张」，所以没有概率数据。</div>');
+    }
+    // ④ AI 为什么这样打
+    h += detailSec('④ AI 为什么这样打', '<div class="det-why">' + (c.whyHtml || '—') + '</div>' +
+      '<div class="det-p" style="margin-top:6px">AI 的偏好顺序：<b>向听（越小越好）→ 进张（越多越好）→ 番数潜力 → 牌感 tie-break</b>（推倒胡的牌感是确定性弃牌偏好；四川按 recommendState 的排序）。它<b>不读对手暗手、不做防守</b>；推荐与 decision.options.recommend 是同一个来源。</div>');
+    // ⑤ 数据来源
+    h += detailSec('⑤ 数据来源 & 复现',
+        '<div class="det-p">当前牌局 state 快照 → 引擎：推倒胡 <b>MJEngine.analyzeHand / recommendDiscard / isWinningHand</b>；四川 / 夹江幺鸡 <b>MJSichuan.analyzeState / recommendState</b>。模拟用 <b>固定随机种子</b>：由 玩法 + 行动者 + 所点牌 + 轮次 + 牌墙/手牌/弃牌/副露/定缺状态 的哈希生成（种子与轮次见 ③）。所以<b>同一局面重复点这张牌，数字一致、可复现</b>；点「再模拟 N 次」会把轮次 +1，换一组随机数（向听 / 进张 不变，概率会轻微变化）。</div>');
+    els.detailBody.innerHTML = h;
+    els.detailModal.hidden = false;
+    var rr = els.detailBody.querySelector('#detailRerun');
+    if (rr) rr.addEventListener('click', function () {
+      Sound.ui();
+      var cc = inspect.ctx; if (!cc) return;
+      simNonce = (simNonce || 0) + 1;
+      showInspector({ kind: cc.kind, seat: cc.seat, zone: cc.zone });
+      openDetailModal();
+    });
+    Sound.ui();
+  }
+
+  function closeDetailModal() {
+    if (els.detailModal) els.detailModal.hidden = true;
+  }
+
+  /* ----------------------------- 进张 / 牌型 / 幺鸡组合弹窗 ----------------------------- */
+  function closeShapeModal() {
+    if (els.shapeModal) els.shapeModal.hidden = true;
+  }
+
+  function mjTileHtml(e) {
+    var kind = typeof e === 'number' ? e : e.k;
+    var o = typeof e === 'number' ? {} : e;
+    return '<span class="mj3tile' + (o.wild ? ' wild' : '') + (o.hl ? ' discard-hl' : '') + '" title="' +
+      (o.title || MJEngine.KIND_NAMES[kind]) + '"><canvas data-mjkind="' + kind + '" width="256" height="348"></canvas>' +
+      (o.tag ? '<span class="mjtag' + (o.dq ? ' dq' : '') + '">' + o.tag + '</span>' : '') + '</span>';
+  }
+  function mjTilesHtml(entries) {
+    return '<div class="shp-tiles">' + entries.map(mjTileHtml).join('') + '</div>';
+  }
+  function paintMjCanvases(root) {
+    if (!root) return;
+    Array.prototype.forEach.call(root.querySelectorAll('canvas[data-mjkind]'), function (cv) {
+      try {
+        var ctx = cv.getContext('2d');
+        if (window.TileArt && typeof window.TileArt.drawFace === 'function') window.TileArt.drawFace(ctx, +cv.dataset.mjkind);
+        else { ctx.fillStyle = '#f5eedb'; ctx.fillRect(0, 0, cv.width, cv.height); }
+      } catch (e) { console.error(e); }
+    });
+  }
+  function patChipsHtml(sc) {
+    if (!sc || !sc.patterns) return '';
+    var isMult = sc.mult != null || sc.patterns.some(function (p) { return p.mult != null; });
+    var html = '<span class="pats">';
+    sc.patterns.forEach(function (p) {
+      html += '<span class="pat-chip">' + p.name + ' <b>' + (p.mult != null ? '×' + p.mult : '+' + p.fan) + '</b></span>';
+    });
+    if (isMult) {
+      var mm = (sc.mult != null ? sc.mult : (sc.points != null ? sc.points : Math.pow(2, sc.fan || 0)));
+      html += '</span><span class="pat-total">合计 ×' + mm + ' 倍</span>';
+    } else {
+      html += '</span><span class="pat-total">合计 ' + sc.fan + ' 番</span>';
+    }
+    return html;
+  }
+  function isMultScore(sc) {
+    return !!(sc && (sc.mult != null || (sc.patterns || []).some(function (p) { return p.mult != null; })));
+  }
+  function scoreSummaryText(sc) {
+    if (!sc) return '';
+    if (isMultScore(sc)) return '×' + (sc.mult != null ? sc.mult : (sc.points != null ? sc.points : Math.pow(2, sc.fan || 0))) + ' 倍';
+    return (sc.fan || 0) + ' 番';
+  }
+  function winEntries(hand, melds, isJ) {
+    var entries = hand.map(function (k) {
+      var wild = !!isJ && k === 9;
+      return { k: k, wild: wild, tag: wild ? '鸡' : '', title: wild ? '幺鸡（一条）' : MJEngine.KIND_NAMES[k] };
+    });
+if (melds && melds.length) {
+  melds.forEach(function (md) {
+    (md.tiles || []).forEach(function (k) {
+      var wild = !!isJ && k === 9;
+      entries.push({ k: k, wild: wild, tag: wild ? '鸡' : '', title: wild ? '副露 · 幺鸡（飞碰/飞杠）' : '副露 · ' + MJEngine.KIND_NAMES[k] });
+    });
+  });
+}
+    return entries;
+  }
+
+  // 枚举夹江幺鸡的所有成和替代方案（自然牌 + 把若干张幺鸡当某牌 → 标准型/七对）
+  function wildAssignments(winHand, melds, limit) {
+    limit = limit || 36;
+    var mc = melds.length;
+    var nat = []; for (var q = 0; q < 27; q++) nat.push(0);
+    var w = 0;
+    winHand.forEach(function (k) { if (k === 9) w++; else if (k >= 0 && k < 27) nat[k]++; });
+    var naturals = [];
+    for (var nk = 0; nk < 27; nk++) for (var nn = 0; nn < nat[nk]; nn++) naturals.push(nk);
+    var out = [], seen = {}, truncated = false;
+    function isSeven(arr) {
+      if (mc !== 0 || arr.length !== 14) return false;
+      var c = {}; arr.forEach(function (k) { c[k] = (c[k] || 0) + 1; });
+      for (var k = 0; k < 27; k++) if ((c[k] || 0) % 2) return false;
+      return true;
+    }
+    function shapeLabel(arr) {
+      if (isSeven(arr)) return '七对';
+      var c = {}; arr.forEach(function (k) { c[k] = (c[k] || 0) + 1; });
+      var trips = 0, pairs = 0, ok = true;
+      for (var k = 0; k < 27; k++) {
+        var n = c[k] || 0; if (!n) continue;
+        if (n % 3 === 0) trips += n / 3;
+        else if (n % 3 === 2) { trips += (n - 2) / 3; pairs++; }
+        else { ok = false; break; }
+      }
+      if (ok && pairs === 1 && trips === 4 - mc) return mc === 4 ? '金钩钓' : '碰碰胡';
+      return '平胡';
+    }
+    function addAssign(acc) {
+      var arr = naturals.concat(acc).sort(function (a, b) { return a - b; });
+      var key = arr.join(',');
+      if (seen[key]) return;
+      seen[key] = 1;
+      if (out.length >= limit) { truncated = true; return; }
+      out.push({ assigned: arr, acc: acc.slice(), shape: shapeLabel(arr) });
+    }
+    function firstNat(rem) { for (var k = 0; k < 27; k++) if (rem[k] > 0) return k; return -1; }
+    function enumMelds(rem, wl, slots, acc) {
+      if (out.length >= limit) { truncated = true; return; }
+      if (slots === 0) {
+        if (wl !== 0) return;
+        for (var z = 0; z < 27; z++) if (rem[z] > 0) return;
+        addAssign(acc); return;
+      }
+      var k = firstNat(rem);
+      if (k < 0) {
+        // 剩余面子全部由幺鸡组成：取「一万×3」作代表（纯幺鸡组合可按任意牌算）
+        if (wl === slots * 3) {
+          for (var i = 0; i < slots; i++) acc.push(0, 0, 0);
+          addAssign(acc);
+          for (var j = 0; j < slots; j++) acc.splice(acc.length - 3, 3);
+        }
+        return;
+      }
+      // 刻子（含用幺鸡补足）
+      var maxN = Math.min(3, rem[k]);
+      for (var nt = maxN; nt >= 1; nt--) {
+        var wu = 3 - nt;
+        if (wl < wu) continue;
+        rem[k] -= nt;
+        for (var wi = 0; wi < wu; wi++) acc.push(k);
+        enumMelds(rem, wl - wu, slots - 1, acc);
+        for (var wj = 0; wj < wu; wj++) acc.pop();
+        rem[k] += nt;
+      }
+      // 顺子（k 是当前最小自然牌，必须在以它为中心的某个顺子里）
+      var base = Math.floor(k / 9) * 9;
+      var sMin = Math.max(base, k - 2), sMax = Math.min(base + 6, k);
+      for (var s = sMin; s <= sMax; s++) {
+        (function (s) {
+          var pos = [s, s + 1, s + 2];
+          function walk(pi, usedW) {
+            if (out.length >= limit) { truncated = true; return; }
+            if (usedW > wl) return;
+            if (pi === 3) { enumMelds(rem, wl - usedW, slots - 1, acc); return; }
+            var p = pos[pi];
+            if (p === k) {
+              if (rem[k] <= 0) return;
+              rem[k]--; walk(pi + 1, usedW); rem[k]++;
+            } else if (p < k) {
+              acc.push(p); walk(pi + 1, usedW + 1); acc.pop();
+            } else {
+              if (rem[p] > 0) { rem[p]--; walk(pi + 1, usedW); rem[p]++; }
+              if (usedW < wl) { acc.push(p); walk(pi + 1, usedW + 1); acc.pop(); }
+            }
+          }
+          walk(0, 0);
+        })(s);
+      }
+    }
+    var rem = nat.slice(), acc = [], slots = 4 - mc;
+    // 雀头：自然对子 / 1 自然 + 1 鸡 / 2 鸡（任意牌）
+    for (var pk = 0; pk < 27; pk++) {
+      if (rem[pk] >= 2) { rem[pk] -= 2; enumMelds(rem, w, slots, acc); rem[pk] += 2; }
+    }
+    if (w >= 1) {
+      for (var sk = 0; sk < 27; sk++) {
+        if (rem[sk] >= 1) { rem[sk]--; acc.push(sk); enumMelds(rem, w - 1, slots, acc); acc.pop(); rem[sk]++; }
+      }
+    }
+    if (w >= 2) {
+      for (var wk = 0; wk < 27; wk++) { acc.push(wk, wk); enumMelds(rem, w - 2, slots, acc); acc.pop(); acc.pop(); }
+    }
+    // 七对
+    if (mc === 0) {
+      var singles = [], odd = 0;
+      for (var qk = 0; qk < 27; qk++) if (nat[qk] % 2 === 1) { singles.push(qk); odd++; }
+      if (w >= odd && (w - odd) % 2 === 0) {
+        var pairs = (w - odd) / 2;
+        if (pairs === 0) addAssign(singles.slice());
+        else if (pairs === 1) {
+          for (var a = 0; a < 27; a++) addAssign(singles.concat([a, a]));
+        } else if (pairs === 2) {
+          for (var a2 = 0; a2 < 27; a2++) for (var b2 = a2; b2 < 27; b2++) addAssign(singles.concat([a2, a2, b2, b2]));
+        }
+      }
+    }
+    return { combos: out, truncated: truncated };
+  }
+
+  function collectWinCombos(st, actor, variant, info, baseHand, poolBase, recDiscard) {
+    var pl = st.players[actor], mc = pl.melds.length;
+    var isSz = isSichuan(variant);
+    var s = info.ana.shanten;
+    var list = [], hash = {}, truncated = false;
+    var totalSeen = 0;
+    function addCombo(winHand, path) {
+      var key = winHand.slice().sort(function (a, b) { return a - b; }).join(',');
+      if (!hash[key]) {
+        var sc = isSz ? MJSichuan.scoreWin(variant, winHand, pl.melds, { selfDraw: false, dingque: pl.dingque })
+          : MJEngine.scoreWin(winHand, pl.melds, { selfDraw: false });
+        if (!sc) return;
+        totalSeen++;
+        if (list.length >= 80) { truncated = true; return; }
+      hash[key] = {
+        winHand: winHand.slice(), patterns: sc.patterns, fan: (sc.fan != null ? sc.fan : 0),
+        rawFan: sc.rawFan, mult: sc.mult, rawMult: sc.rawMult, points: sc.points,
+        shape: sc.shape || null, operation: sc.operation || null, paths: []
+      };
+        list.push(hash[key]);
+      }
+      if (path && hash[key].paths.length < 6) hash[key].paths.push(path);
+    }
+    if (s === 0) {
+      (info.ana.waits || []).forEach(function (W) { addCombo(baseHand.concat(W), { w: W }); });
+    } else if (s === 1) {
+      if (!isSz) {
+        (info.ana.ukeire || []).forEach(function (U) {
+          var rem = new Int8Array(poolBase); if (rem[U] <= 0) return; rem[U]--;
+          var hand14 = baseHand.concat(U);
+          var r = MJEngine.recommendDiscard(hand14, mc, rem);
+          if (!r || r.discard == null || r.shanten !== 0) return;
+          var D = r.discard, h13 = hand14.slice(), di = h13.lastIndexOf(D); if (di >= 0) h13.splice(di, 1);
+          (r.waits || []).forEach(function (W) { addCombo(h13.concat(W), { u: U, d: D, w: W }); });
+        });
+      } else {
+        var base = clone(st), bp = base.players[actor];
+        var hi0 = bp.hand.lastIndexOf(recDiscard); if (hi0 >= 0) bp.hand.splice(hi0, 1); bp.discards.push(recDiscard);
+        base.turn = actor;
+        (info.ana.ukeire || []).forEach(function (U) {
+          var cs = clone(base); cs.players[actor].hand.push(U); cs.wallCount = Math.max(0, (cs.wallCount || 0) - 1);
+          var r = MJSichuan.recommendState(cs, actor);
+          if (!r || r.discard == null || r.shanten !== 0) return;
+          var D = r.discard, hh = cs.players[actor].hand, di = hh.lastIndexOf(D); if (di >= 0) hh.splice(di, 1);
+          cs.players[actor].discards.push(D);
+          var a13 = MJSichuan.analyzeState(cs, actor);
+          ((a13 && a13.waits) || []).forEach(function (W) { addCombo(cs.players[actor].hand.concat(W), { u: U, d: D, w: W }); });
+        });
+      }
+    }
+    return { list: list, truncated: truncated, totalSeen: totalSeen };
+  }
+
+  function openShapeModal() {
+    var st, variant;
+    if (replay.active) { st = replayState; variant = replay.variant; }
+    else if (live.active) { st = live.state || (game && game.state); variant = live.variant; }
+    else { st = game && game.state; variant = currentVariant; }
+    if (!st) return;
+    var actor = st.turn != null ? st.turn : 0;
+    var hidden = !godView && !replay.active && actor !== 0 && !(isSichuan(variant) && hasSichuanWon(st.players[actor]));
+    if (hidden) { toast('对手手牌为暗牌，开启「明牌」后可看进张与牌型'); return; }
+    if (st.phase === 'dingque') { toast('定缺完成后才有进张 / 牌型'); return; }
+    if (st.phase === 'ended' || (lastEvent && (lastEvent.type === 'settle' || lastEvent.type === 'drawGame' || (lastEvent.type === 'win' && !isSichuan(variant))))) {
+      toast('本局已结束，点「复盘」逐步看'); return;
+    }
+    var info;
+    try { info = analyzeSeat(st, actor, variant); } catch (e) { console.error(e); toast('分析失败：' + e.message); return; }
+    if (!info || !info.rec || info.rec.discard == null) { toast('当前没有 AI 建议（等待摸牌 / 其他家行动）'); return; }
+    var pd = pendingDecision ? pendingDecision.ev : null;
+    if (!pd && !paused && !replay.active) setPaused(true);
+    if (variant === 'jiajiang') Sound.joker(); else Sound.ui();
+    if (els.shapeKicker) els.shapeKicker.textContent = '进张 · 和牌组合 · 牌型';
+    buildShapeModal(st, actor, variant, info);
+  }
+
+  function buildShapeModal(st, actor, variant, info) {
+    var pl = st.players[actor], mc = pl.melds.length;
+    var recDiscard = info.rec.discard;
+    var ana = info.ana, s = ana.shanten;
+    var ukeire = (ana.ukeire || []).slice();
+    var pool = remainingFor(st, actor);
+    var baseHand = pl.hand.slice();
+    var bi = baseHand.lastIndexOf(recDiscard); if (bi >= 0) baseHand.splice(bi, 1);
+    var isJ = variant === 'jiajiang';
+    els.shapeTitle.innerHTML = '进张与牌型 · <span class="tn ' + suitClass(recDiscard) + '">打 ' + MJEngine.KIND_NAMES[recDiscard] + '</span> 后 · ' +
+      (s == null ? '—' : shantenLabel(s)) + ' · 进张 <b style="color:var(--gold-strong)">' + (ana.ukeireCount || 0) + '</b> 张';
+
+    var h = '';
+    // 现手牌（带 3D 牌面）
+    var handEntries = [];
+    var marked = false;
+    pl.hand.forEach(function (k) {
+      var wild = isJ && k === 9;
+      if (!marked && k === recDiscard) { marked = true; handEntries.push({ k: k, hl: true, tag: '打', dq: true, wild: wild, title: 'AI 建议打出的牌' }); }
+      else handEntries.push({ k: k, wild: wild, tag: wild ? '鸡' : '', title: wild ? '幺鸡（一条）' : MJEngine.KIND_NAMES[k] });
+    });
+    var meldEntries = [];
+    pl.melds.forEach(function (md) { (md.tiles || []).forEach(function (k) { var w = isJ && k === 9; meldEntries.push({ k: k, wild: w, tag: w ? '鸡' : '', title: w ? '副露 · 幺鸡（飞碰/飞杠）' : '副露 · ' + MJEngine.KIND_NAMES[k] }); }); });
+    h += '<div class="shp-sec"><div class="shp-h">① 现手牌 <span class="shp-sub">' + windName(actor) + ' · ' + pl.hand.length + ' 张' + (mc ? ' + ' + mc + ' 副露' : '') + (isJ ? ' · 金边 = 幺鸡' : '') + ' · 橙框 = AI 建议打</span></div>' +
+      '<div class="shp-tiles">' + handEntries.map(mjTileHtml).join('') + '</div>' +
+      (meldEntries.length ? '<div class="shp-tiles gap">' + meldEntries.map(mjTileHtml).join('') + '</div>' : '') +
+      '<span class="shp-note">牌面使用与 3D 场景同一套牌面贴图（TileArt），DOM 中做成立体牌块；可点「这数据是怎么算的？查看详情」看张数/概率的算法。</span></div>';
+
+    // 进张
+    if (s == null && info.missing > 0) {
+      h += '<div class="shp-sec"><div class="shp-h">② 进张</div><div class="shp-empty">还在定缺：还缺 ' + info.missing + ' 张缺门牌（必须先打缺门牌），清光后才计算向听 / 进张。</div></div>';
+    } else if (!ukeire.length) {
+        h += '<div class="shp-sec"><div class="shp-h">② 进张</div><div class="shp-empty">当前没有有效进张（可能受定缺 / 已听牌无活张限制）。</div></div>';
+    } else {
+      var uHtml = ukeire.map(function (k) {
+        var cnt = pool[k] || 0;
+        return '<span class="mj3tile-slot">' + mjTileHtml(k) + '<span class="shp-path" style="font-size:9px">余 ' + cnt + '</span></span>';
+      }).join('');
+      h += '<div class="shp-sec"><div class="shp-h">② 进张 ' + (ana.ukeireCount || 0) + ' 张 <span class="shp-sub">进张 = 能让向听下降的牌 × 各自的未现张数（当前行动者可见信息）</span></div>' +
+        '<div class="shp-tiles" style="gap:3px">' + uHtml + '</div>' +
+        '<span class="shp-note">' + (s === 0 ? '已经听牌：上面就是所有能和的牌（' + ukeire.length + ' 种，共 ' + (ana.ukeireCount || 0) + ' 张活张）。' : '以上 ' + ukeire.length + ' 种牌 × 各自未现张数 = ' + (ana.ukeireCount || 0) + ' 张。') + '</span></div>';
+    }
+
+    // 和牌组合 / 牌型
+    var note = '';
+    if (s == null || s > 1) {
+      h += '<div class="shp-sec"><div class="shp-h">③ 能组成的和牌 / 牌型</div><div class="shp-empty">' +
+        (s == null ? '定缺还没清完，暂无向听 / 和牌组合。' : '当前 ' + shantenLabel(s) + '：还需要 ' + s + ' 次有效进张才听牌。先按上面的进张摸打；到 <b>一向听 / 听牌</b> 后再点这条 AI 建议，就能列出完整的和牌组合、牌型与幺鸡拆解（带 3D 牌面的组合）。') +
+        (ana.fanPotential ? '<br>当前最高可和' + (variant === 'jiajiang' ? '倍数：<b>×' + Math.pow(2, ana.fanPotential) + ' 倍</b>' : '番（引擎 fanPotential）：<b>' + ana.fanPotential + ' 番</b>') + '。' : '') + '</div></div>';
+    } else {
+      var res = collectWinCombos(st, actor, variant, info, baseHand, pool, recDiscard);
+      var list = res.list;
+      if (!list.length) {
+        h += '<div class="shp-sec"><div class="shp-h">③ 能组成的和牌 / 牌型</div><div class="shp-empty">这条路径下暂时没有找到合规的和牌组合（可能受缺门 / 无活张限制）。</div></div>';
+      } else {
+        // 汇总可能牌型
+        var patSet = {}, patNames = [];
+        list.forEach(function (w) {
+          w.patterns.forEach(function (p) {
+            if (p.op || p.name === '自摸' || p.name === '杠上花') return;
+            if (!patSet[p.name]) { patSet[p.name] = 1; patNames.push(p.name); }
+          });
+        });
+        var sumHtml = patNames.map(function (n) { return '<span class="shp-tag">' + n + '</span>'; }).join('');
+        h += '<div class="shp-sec"><div class="shp-h">③ 能组成的和牌 / 牌型 <span class="shp-sub">共 ' + list.length + ' 组和牌形' + (isJ ? '（夹江幺鸡按万能牌拆解，见下）' : '') + ' · 牌型按点炮计</span></div>';
+        h += '<div class="shp-summary">' + sumHtml + '</div>';
+        h += '<span class="shp-note">牌型来自引擎 scoreWin()（当前手牌 + 摸到的和牌张 + 副露，按点炮算）：' + (isJ ? '夹江幺鸡：番型互斥只取一种（平胡/碰碰胡/清一色/七对/金钩钓/龙七对/清碰/清金钩钓/清七对/清龙七对）；再乘胡牌操作（点炮×1、自摸×2…）与另加番（无鸡×2、每根×2、三幺鸡×8、四幺鸡×32）；幺鸡的替代方案逐条列在每组里。' : '推倒胡算 门清/碰碰胡/清一色 等；四川算 平胡/碰碰胡/七对/龙七对/金钩钓/清一色/根。') + ' 推倒胡/四川仍按原相加番；夹江幺鸡按「番型×操作×另加番」乘算（此弹窗按点炮计）。</span>';
+        if (isJ) h += '<span class="shp-note">幺鸡组合：下行把每张幺鸡「当成什么牌」直接画成对应的 3D 牌面（金边 + 鸡标）；纯幺鸡组成的面子/对子只列代表（如 一万×3），它们可按任意同数牌等价替换。</span>';
+        var totalWildCombos = 0, truncatedWild = false;
+        list.forEach(function (w, wi) {
+          var pathsText = '';
+          if (w.paths.length) {
+            pathsText = w.paths.map(function (p) {
+              if (p.u == null || p.d == null) return '听 ' + MJEngine.KIND_NAMES[p.w];
+              return '摸 ' + MJEngine.KIND_NAMES[p.u] + ' → 打 ' + MJEngine.KIND_NAMES[p.d] + ' → 和 ' + MJEngine.KIND_NAMES[p.w];
+            }).join('；');
+            if (w.paths.length >= 6) pathsText += ' …';
+          }
+          h += '<div class="shp-win"><div class="shp-win-head"><span class="shp-win-title">和牌组合 #' + (wi + 1) + (w.paths.length && w.paths[0].u != null ? '' : '') + '</span>' + patChipsHtml(w) + '</div>';
+          if (pathsText) h += '<div class="shp-path">' + pathsText + '</div>';
+          var wa = null;
+          if (isJ) {
+            wa = wildAssignments(w.winHand, pl.melds, 36);
+            totalWildCombos += wa.combos.length;
+            if (wa.truncated) truncatedWild = true;
+            var wildCount = 0; w.winHand.forEach(function (k) { if (k === 9) wildCount++; });
+            if (wildCount > 0 && wa.combos.length) {
+              var uniq = {}, order = [];
+              wa.combos.forEach(function (cb) {
+                var accCount = {}; cb.acc.forEach(function (k) { accCount[k] = (accCount[k] || 0) + 1; });
+                var ks = Object.keys(accCount).map(Number).sort(function (a, b) { return a - b; });
+                var key = ks.map(function (k) { return k + 'x' + accCount[k]; }).join(',');
+                if (!uniq[key]) { uniq[key] = 1; order.push({ ks: ks, c: accCount }); }
+              });
+              var sumTxt = order.slice(0, 8).map(function (it) {
+                return it.ks.map(function (k) { return MJEngine.KIND_NAMES[k] + '×' + it.c[k]; }).join(' + ');
+              }).join('；');
+              if (order.length > 8) sumTxt += ' …';
+              h += '<div class="shp-path" style="color:#f3d9a2;font-size:11px">幺鸡可当：<b style="color:var(--gold-strong);font-weight:600">' + sumTxt + '</b>' +
+                (wa.truncated ? '（≥ ' + order.length + ' 种，已截断）' : '（' + order.length + ' 种）') + ' → 都能和牌</div>';
+            } else if (wildCount === 0) {
+              var meldHasWild = pl.melds.some(function (md) { return (md.tiles || []).indexOf(9) >= 0; });
+              h += '<div class="shp-path" style="color:#f3d9a2;font-size:11px">' + (meldHasWild ? '幺鸡已在副露里（暗手没有幺鸡）：按普通和牌形显示' : '本手没有幺鸡（无鸡 ×2）：按普通和牌形显示') + '</div>';
+            }
+          }
+          if (!isJ) {
+            h += mjTilesHtml(winEntries(w.winHand, pl.melds, false));
+          } else {
+            if (!wa.combos.length) {
+              h += mjTilesHtml(winEntries(w.winHand, [], true));
+            } else {
+              h += '<div class="shp-combos">';
+              wa.combos.forEach(function (cb, ci) {
+                var natList = w.winHand.filter(function (k) { return k !== 9; });
+                var entries = natList.map(function (k) { return { k: k }; });
+                // 幺鸡替代的牌（金边 + 鸡标 + 「当X」）
+                var accCount = {};
+                cb.acc.forEach(function (k) { accCount[k] = (accCount[k] || 0) + 1; });
+                cb.assigned.forEach(function (k, idx) {
+                  // 有多少张该牌属于「幺鸡当的」——按 acc 多重集标记
+                });
+                var wildLeft = {};
+                cb.acc.forEach(function (k) { wildLeft[k] = (wildLeft[k] || 0) + 1; });
+                // 先放普通牌；对每个 kind 数量补齐后，把其中 wildLeft[k] 张标为鸡（从后往前）
+                var byKind = {};
+                cb.assigned.forEach(function (k) { (byKind[k] = byKind[k] || []).push(k); });
+                var finalEntries = [];
+                Object.keys(byKind).map(Number).sort(function (a, b) { return a - b; }).forEach(function (k) {
+                  var arr = byKind[k]; var wc = wildLeft[k] || 0;
+                  arr.forEach(function (_, j) {
+                    if (j >= arr.length - wc) finalEntries.push({ k: k, wild: true, tag: '鸡', title: '幺鸡当 ' + MJEngine.KIND_NAMES[k] });
+                    else finalEntries.push({ k: k });
+                  });
+                });
+    // 副露（v3.0 夹江幺鸡：幺鸡可飞碰/飞杠，金边 + 鸡标）
+    var meldE = [];
+    pl.melds.forEach(function (md) { (md.tiles || []).forEach(function (k) { var w = isJ && k === 9; meldE.push({ k: k, wild: w, tag: w ? '鸡' : '' }); }); });
+                var whenTxt = [];
+                Object.keys(accCount).map(Number).sort(function (a, b) { return a - b; }).forEach(function (k) {
+                  whenTxt.push(MJEngine.KIND_NAMES[k] + '×' + accCount[k]);
+                });
+                h += '<div class="shp-combo"><span class="c-label"><b>' + cb.shape + '</b>形' + (whenTxt.length ? ' · 幺鸡当 ' + whenTxt.join('、') : ' · 本手无幺鸡') + '</span>' +
+                  '<div class="shp-tiles">' + finalEntries.map(mjTileHtml).join('') + (meldE.length ? '<span style="width:8px"></span>' + meldE.map(mjTileHtml).join('') : '') + '</div></div>';
+              });
+              h += '</div>';
+              if (wa.truncated) h += '<span class="shp-note">这组和牌的幺鸡替代方案很多，以上为前 36 种（其余同形方案略）。</span>';
+            }
+          }
+          h += '</div>';
+        });
+        if (isJ) h += '<span class="shp-note">共列出 ' + totalWildCombos + ' 种幺鸡替代和牌组合' + (truncatedWild ? '（部分截断）' : '') + '；如组数很多，可滚轮查看。</span>';
+        if (res.truncated) h += '<span class="shp-note">和牌形超过 80 组，仅列前 80 组；其余同类牌型省略。</span>';
+      }
+    }
+    els.shapeBody.innerHTML = h;
+    paintMjCanvases(els.shapeBody);
+    els.shapeModal.hidden = false;
+    Sound.ui();
+  }
+
+  /* ----------------------------- 碰 / 杠 / 胡（点炮） / 吃 / 过 的 AI 建议 ----------------------------- */
+  function claimActLabel(a) {
+    a = a || {};
+    if (a.claim === 'win') return '胡';
+    if (a.claim === 'gang') return '杠';
+    if (a.claim === 'peng') return '碰';
+    if (a.claim === 'chi') return '吃 ' + (a.tiles || []).map(function (k) { return MJEngine.KIND_NAMES[k]; }).join('');
+    return '过';
+  }
+  function claimSame(a, b) {
+    if (!a || !b || a.claim !== b.claim) return false;
+    if (a.claim === 'chi') {
+      var x = (a.tiles || []).slice().sort(function (p, r) { return p - r; });
+      var y = (b.tiles || []).slice().sort(function (p, r) { return p - r; });
+      if (x.length !== y.length) return false;
+      for (var i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+    }
+    return true;
+  }
+  function claimMetricText(m) {
+    if (!m) return '—';
+    if (m.missing > 0) return '还缺 <b>' + m.missing + '</b> 张缺门牌（先清缺）';
+    if (m.shanten == null) return '—';
+    var t = shantenLabel(m.shanten) + ' · 进张 <b>' + (m.ukeireCount || 0) + '</b> 张';
+    if (m.fanPotential) t += ' · 番潜 ' + m.fanPotential;
+    return t;
+  }
+  function openClaimAdvice() {
+    if (!pendingDecision || pendingDecision.ev.kind !== 'claim') { toast('当前没有可响应的出牌'); return; }
+    var ev = pendingDecision.ev, st = game.state, q = ev.player, from = ev.from, tile = ev.tile;
+    var variant = currentVariant, isSz = isSichuan(variant), opt = ev.options || {};
+    var pl = st.players[q], mc = pl.melds.length, rec = ev.recommendAction || { type: 'claim', claim: 'pass' };
+    var handTileCount = 0; pl.hand.forEach(function (k) { if (k === tile) handTileCount++; });
+    var flyGang = isSz && variant === 'jiajiang' && handTileCount < 3;
+    var flyPeng = isSz && variant === 'jiajiang' && handTileCount < 2;
+    var before = null, ctx = null;
+    try {
+      if (isSz) before = MJSichuan.analyzeState(st, q);
+      else { ctx = game._claimContext(q); before = ctx.cur; }
+    } catch (e) { console.warn('claim advice before', e); }
+    // 胡牌信息
+    var huSc = null;
+    if (opt.canWin) {
+      try {
+        huSc = isSz ? MJSichuan.scoreWin(variant, pl.hand.concat(tile), pl.melds, { selfDraw: false, dingque: pl.dingque })
+          : MJEngine.scoreWin(pl.hand.concat(tile), pl.melds, { selfDraw: false });
+      } catch (e) { console.warn('claim advice win', e); }
+    }
+    // 推倒胡：直接取引擎的碰/杠/吃方案（含向听/进张/建议打哪张）
+    var plans = [];
+    if (!isSz) {
+      try {
+        if (opt.canPeng || opt.canGang) plans = plans.concat(game._meldPlans(q, tile) || []);
+        if (opt.chi && opt.chi.length) plans = plans.concat(game._chiPlans(q, tile) || []);
+      } catch (e) { console.warn('claim advice plans', e); }
+    }
+    function planOf(claim, tiles) {
+      for (var i = 0; i < plans.length; i++) {
+        var p = plans[i];
+        if (p.claim !== claim) continue;
+        if (claim === 'chi' && tiles) {
+          var a = p.tiles.slice().sort(function (x, y) { return x - y; }), b = tiles.slice().sort(function (x, y) { return x - y; });
+          if (a.join(',') !== b.join(',')) continue;
+        }
+        return p;
+      }
+      return null;
+    }
+    function removeOne(hh, k, n) { for (var i = 0; i < n; i++) { var j = hh.lastIndexOf(k); if (j >= 0) hh.splice(j, 1); } }
+    function rawPost(claim, tiles) {
+      if (!ctx) return null;
+      var hh = pl.hand.slice();
+      try {
+        if (claim === 'peng') {
+          removeOne(hh, tile, 2);
+          var r = MJEngine.recommendDiscard(hh, mc + 1, ctx.remaining);
+          return r ? { shanten: r.shanten, ukeireCount: r.ukeireCount, discard: r.discard } : null;
+        }
+        if (claim === 'gang') {
+          removeOne(hh, tile, 3);
+          var a = MJEngine.analyzeHand(countsOf(hh), mc + 1, ctx.remaining);
+          return a ? { shanten: a.shanten, ukeireCount: a.ukeireCount, discard: null } : null;
+        }
+        if (claim === 'chi') {
+          tiles.forEach(function (k) { if (k !== tile) removeOne(hh, k, 1); });
+          var r2 = MJEngine.recommendDiscard(hh, mc + 1, ctx.remaining);
+          return r2 ? { shanten: r2.shanten, ukeireCount: r2.ukeireCount, discard: r2.discard } : null;
+        }
+      } catch (e) { console.warn('claim advice raw', e); }
+      return null;
+    }
+    function planMetric(claim, tiles) {
+      if (isSz) {
+        if (claim !== 'peng') return null;
+        try {
+          var cs = clone(st), qs = cs.players[q], dp = cs.players[from];
+          var di = dp.discards.lastIndexOf(tile); if (di >= 0) dp.discards.splice(di, 1);
+          // v3.0 夹江幺鸡：碰可以用幺鸡补足（飞碰）；按真实手牌决定拿真牌还是幺鸡
+          var realCnt = 0; qs.hand.forEach(function (k) { if (k === tile) realCnt++; });
+          var takeReal = Math.min(2, realCnt);
+          var takeWild = (variant === 'jiajiang' && tile !== 9) ? (2 - takeReal) : 0;
+          if (takeWild > 0 && qs.hand.filter(function (k) { return k === 9; }).length < takeWild) return null;
+          removeOne(qs.hand, tile, takeReal);
+          if (takeWild > 0) removeOne(qs.hand, 9, takeWild);
+          var mt = [tile];
+          for (var rr = 0; rr < takeReal; rr++) mt.push(tile);
+          for (var ww = 0; ww < takeWild; ww++) mt.push(9);
+          qs.melds.push({ type: 'peng', tiles: mt, from: from });
+          cs.turn = q;
+          var r = MJSichuan.recommendState(cs, q);
+          if (!r || r.discard == null) return null;
+          var j = qs.hand.lastIndexOf(r.discard); if (j >= 0) qs.hand.splice(j, 1);
+          qs.discards.push(r.discard);
+          var a = MJSichuan.analyzeState(cs, q);
+          return { shanten: a.shanten, ukeireCount: a.ukeireCount, fanPotential: a.fanPotential, missing: a.missing, discard: r.discard };
+        } catch (e) { console.warn('claim advice sz peng', e); return null; }
+      }
+      var p = planOf(claim, tiles);
+      if (p) return { shanten: p.postShanten, ukeireCount: p.postUkeireCount, discard: p.discard };
+      return rawPost(claim, tiles);
+    }
+    function betterThanBefore(m) {
+      if (!m || !before || before.shanten == null || m.shanten == null) return false;
+      return m.shanten < before.shanten || (m.shanten === before.shanten && (m.ukeireCount || 0) >= (before.ukeireCount || 0));
+    }
+    var avail = [];
+    if (opt.canWin) avail.push('胡');
+    if (opt.canGang) avail.push('杠');
+    if (opt.canPeng) avail.push('碰');
+    if (opt.chi && opt.chi.length) avail.push('吃 ×' + opt.chi.length);
+    avail.push('过');
+    var rows = '';
+    function addRow(action, title, detail) {
+      var isRec = claimSame(action, rec);
+      rows += '<div class="claim-row' + (isRec ? ' rec' : '') + '"><div class="claim-row-h"><span class="claim-opt">' + title + '</span>' +
+        (isRec ? '<span class="claim-best">AI 建议 · 最优</span>' : '') + '</div><div class="claim-row-m">' + detail + '</div></div>';
+    }
+    if (opt.canWin) {
+      var hd = '直接和牌（点炮）' + (huSc ? ' · ' + patChipsHtml(huSc) : '') + '<br><span class="claim-pass-hint">AI 策略：能胡必胡，把确定的和牌拿到手；自摸/杠开/海底等操作倍数另算。</span>';
+      addRow({ type: 'claim', claim: 'win' }, '胡（' + tileHtml(tile) + ' 点炮）', hd);
+    }
+    if (opt.canGang) {
+      var gm = planMetric('gang');
+      var gd;
+      if (isSz) {
+        gd = (flyGang ? '<b>飞杠</b>（幺鸡补足）：' : '明杠：') + '杠后补一张再打；直杠由点杠者出 2 倍底分（2 分）；夹江幺鸡规则下 AI 在不能胡时优先杠。' +
+          (gm ? ' 估算：' + claimMetricText(gm) : '') + '<br><span class="claim-pass-hint">杠后需补一张牌，向听会随补牌变化；此处不硬算一个固定数字。</span>';
+      } else {
+        gd = (gm ? '杠后（补牌前结构）：' + claimMetricText(gm) : '杠后需要补一张再打。') +
+          '<br>当前：' + claimMetricText(before) + '。' +
+          (gm && betterThanBefore(gm) ? '<span class="claim-pass-hint">向听/进张不劣于当前，AI 会考虑杠。</span>' : '<span class="claim-warn">不满足「不劣于当前」门槛或没有可接受方案 → AI 不建议杠。</span>');
+      }
+      addRow({ type: 'claim', claim: 'gang' }, '杠（' + (flyGang ? '飞杠' : '明杠') + ' ' + tileHtml(tile) + '）', gd);
+    }
+    if (opt.canPeng) {
+      var pm = planMetric('peng');
+      var pd2;
+      if (isSz) {
+        pd2 = (pm ? '碰后最优：' + claimMetricText(pm) + (pm.discard != null ? ' · 打 ' + tileHtml(pm.discard) : '') : '碰后分析失败 / 不划算') +
+          '<br>当前：' + claimMetricText(before) + '。<span class="claim-pass-hint">碰后要打一张；夹江幺鸡：真碰优先于飞碰，不能胡时 杠 > 碰 > 过。</span>';
+      } else {
+        pd2 = (pm ? '碰后：' + claimMetricText(pm) + (pm.discard != null ? ' · 建议打 ' + tileHtml(pm.discard) : '') : '碰后无方案') +
+          '<br>当前：' + claimMetricText(before) + '。' +
+          (pm && betterThanBefore(pm) ? '' : '<span class="claim-warn">AI 的「不劣于当前」门槛未过：向听更高，或同向听但进张更少 → 不建议碰。</span>');
+      }
+      addRow({ type: 'claim', claim: 'peng' }, '碰（' + (flyPeng ? '飞碰' : '') + ' ' + tileHtml(tile) + '）', pd2);
+    }
+    if (opt.chi && opt.chi.length) {
+      opt.chi.forEach(function (tiles) {
+        var cm = planMetric('chi', tiles);
+        var label = '吃 ' + tiles.map(function (k) { return tileHtml(k); }).join(' ');
+        var cd = (cm ? '吃后：' + claimMetricText(cm) + (cm.discard != null ? ' · 建议打 ' + tileHtml(cm.discard) : '') : '吃后无方案') +
+          '<br>当前：' + claimMetricText(before) + '。' +
+          (cm && betterThanBefore(cm) && (cm.shanten < before.shanten || (cm.ukeireCount || 0) > (before.ukeireCount || 0)) ? '<span class="claim-pass-hint">吃只在不劣于当前时考虑（同向听时要求进张严格更多；吃最伤门清）。</span>' : '<span class="claim-warn">吃后没有更好（同向听需进张严格更多）→ AI 不建议吃。</span>');
+        addRow({ type: 'claim', claim: 'chi', tiles: tiles }, label, cd);
+      });
+    }
+    addRow({ type: 'claim', claim: 'pass' }, '过（不操作）',
+      '保持当前：' + claimMetricText(before) + (before && before.waits && before.waits.length ? ' · 听 ' + before.waits.map(function (k) { return tileHtml(k); }).join(' ') : '') +
+      '<br><span class="claim-pass-hint">不副露：保留门清 / 摸牌机会与牌型变化；对手继续，轮到你再摸打。</span>');
+    // AI 建议理由
+    var recLabel = claimActLabel(rec), reason = '';
+    if (rec.claim === 'win') {
+      reason = '能胡必胡：' + windName(from) + ' 打出的 ' + tileHtml(tile) + ' 正好点炮，直接和牌' + (huSc ? '（<b>' + scoreSummaryText(huSc) + '</b>）' : '') + '。把确定的和牌拿到手，比碰/杠后再搏更稳。';
+    } else if (isSz) {
+      reason = '四川 / 夹江幺鸡 AI 的响应优先级：<b>能胡必胡 → 不能胡时 真杠/真碰 > 飞杠/飞碰</b>（明杠 = 根 / 刮风加番并补一张；幺鸡可补足飞碰/飞杠；碰 = 加速副露但放弃摸牌）。按这个规则，当前建议 <b>' + recLabel + '</b>。';
+      if (rec.claim === 'peng' && pm) reason += ' 对比：碰后 ' + claimMetricText(pm) + '；当前 ' + claimMetricText(before) + '。';
+      if (rec.claim === 'pass') reason += ' 当前没有可用的 杠 / 碰（或更高优先级的真碰/真杠让给了别家）。';
+    } else {
+      if (rec.claim === 'pass') {
+        reason = 'AI 评估后建议 <b>过</b>：碰 / 杠 / 吃 要么没有可选方案，要么副露后向听或进张不如现在（当前 ' + claimMetricText(before) + '）。不副露保留门清、牌型变化与下一次摸牌。';
+      } else {
+        var rm = planMetric(rec.claim, rec.tiles);
+        reason = 'AI 评估：<b>' + recLabel + '</b> 后 ' + (rm ? claimMetricText(rm) + (rm.discard != null ? '、打 ' + tileHtml(rm.discard) : '') : '向听 / 进张不劣于当前') +
+          '，对比当前 ' + claimMetricText(before) + '。按「先胡 → 向听低 → 进张多 → 杠>碰>吃 → 牌码小」的偏好，这是这一步的最优解。' +
+          (rec.claim === 'chi' ? ' 吃最伤门清，只有真的更优才会建议吃。' : '');
+      }
+    }
+    var h = '';
+    h += '<div class="shp-sec"><div class="shp-h">① 局面 <span class="shp-sub">' + windName(from) + ' 打出 ' + tileHtml(tile) + ' · 你是 ' + windName(q) + ' · 手牌 ' + pl.hand.length + ' 张' + (mc ? ' + ' + mc + ' 副露' : '') + '</span></div>' +
+      '<div class="shp-p">可选：' + avail.join(' / ') + ' · 当前 <b>' + claimMetricText(before) + '</b></div></div>';
+    h += '<div class="shp-sec claim-ai-box"><div class="claim-ai-k">AI 建议 · 最优解</div><div class="claim-ai-v">' + recLabel + '</div><div class="claim-ai-r">' + reason + '</div>' +
+      '<span class="claim-ai-note">AI 只看当前向听 / 进张 / 番数潜力与响应规则，不读对手暗手、不做防守；牌局瞬息万变，仅供参考。</span></div>';
+    h += '<div class="shp-sec"><div class="shp-h">② 各选项对比 <span class="shp-sub">亮金 = AI 推荐；其他为引擎估算</span></div><div class="claim-rows">' + rows + '</div></div>';
+    els.shapeKicker.textContent = '碰 / 杠 / 胡 / 过 · AI 建议对比';
+    els.shapeTitle.innerHTML = '这一步怎么走？ · ' + windName(q) + ' · ' + windName(from) + ' 打出 ' + tileHtml(tile);
+    els.shapeBody.innerHTML = h;
+    els.shapeModal.hidden = false;
+    Sound.ui();
+  }
+
+  /* ----------------------------- 解说 ----------------------------- */
+  function addFeed(cls, html) {
+    var div = document.createElement('div');
+    div.className = 'fi ' + cls;
+    var ft = document.createElement('span');
+    ft.className = 'ft';
+    ft.innerHTML = html;
+    div.appendChild(ft);
+    els.feed.appendChild(div);
+    while (els.feed.children.length > 90) els.feed.removeChild(els.feed.firstChild);
+    els.feed.scrollTop = els.feed.scrollHeight;
+    feedCount++;
+    els.eventCount.textContent = String(feedCount);
+    lastLogHtml = html;
+    if (streaming) els.streamComment.innerHTML = html;
+    requestAnimationFrame(function () { els.feed.scrollTop = els.feed.scrollHeight; });
+  }
+
+  function addRoundSeparator(deal) {
+    addFeed('info', '—  ' + WIND[deal.roundWind] + deal.handNo + ' 局 · ' + windName(deal.dealer) + '坐庄  —');
+  }
+
+  function logEvent(ev, st) {
+    var html = '';
+    switch (ev.type) {
+      case 'dingque':
+        html = whoHtml(ev.player) + ' 定缺 <b>' + (SUITS[ev.suit] || '?') + '</b>';
+        addFeed('claim', html);
+        break;
+      case 'draw':
+        html = whoHtml(ev.player) + (ev.replacement ? ' 杠后补牌 · 摸入 ' : ' 摸入 ') + tileHtml(ev.tile);
+        if (ev.swapWild) html += ' · <b>飞杠换回</b>：' + tileHtml(ev.tile) + ' 入杠，幺鸡回手';
+        addFeed('draw', html);
+        break;
+      case 'discard':
+        html = whoHtml(ev.player) + ' 打出 ' + tileHtml(ev.tile);
+        if (ev.robbedGang) html += ' · <b>补杠被抢</b>（抢杠胡）';
+        addFeed('discard', html);
+        break;
+      case 'gang':
+        html = whoHtml(ev.player) + ' ' + (ev.gangKind === 'an' ? '暗杠 ' : '补杠 ') + tileHtml(ev.tile);
+        if (ev.gangPay && ev.gangPay.length) {
+          html += ' · 杠分 ' + ev.gangPay.map(function (x) { return windName(x.from) + ' −' + x.points; }).join('、');
+        }
+        addFeed('claim', html);
+        break;
+      case 'claim':
+        html = whoHtml(ev.player) + ' ' + (ev.fly ? (ev.claim === 'gang' ? '飞杠 ' : '飞碰 ') : (ev.claim === 'gang' ? '明杠 ' : '碰 ')) + tileHtml(ev.tile);
+        if (ev.fly) html += '（幺鸡补足）';
+        if (ev.gangBonus && ev.gangBonus.points) {
+          html += ' · 刮风 +' + ev.gangBonus.points + '（放杠：' + windName(ev.gangBonus.from) + '）';
+        }
+        addFeed('claim', html);
+        break;
+      case 'win':
+        if (st && st.variant) {
+          var pats = (ev.patterns || []).map(function (x) { return x.name; }).join(' + ');
+        var paidW = ev.paidPoints != null ? ev.paidPoints : ev.points;
+        html = whoHtml(ev.player) + ' ' + (ev.operation || (ev.selfDraw ? '自摸' : '胡牌')) + ' ' + tileHtml(ev.tile) +
+          ' · ' + pats + ' · ' + scoreSummaryText(ev) + (paidW != null ? ' · ' + paidW + ' 分/家' : '');
+        if (!ev.selfDraw && ev.from != null) html += '（' + windName(ev.from) + '点炮）';
+        if (ev.xiqian) html += ' · ' + ev.xiqian.chickens + ' 鸡喜钱 +' + ev.xiqian.perPlayer + '/家';
+        if (ev.scoreCap) html += ' · 自由桌封顶 ' + ev.scoreCap.to + ' 分/家';
+          if (ev.winnerLeft) html += ' · 和牌离场';
+          else if (ev.winCount > 1) html += ' · 第 ' + ev.winCount + ' 次和牌';
+          addFeed('win', html);
+        } else {
+          html = whoHtml(ev.player) + ' ' + (ev.selfDraw ? '自摸 ' : '胡牌 ') + tileHtml(ev.tile) +
+            ' · ' + scoreSummaryText(ev) + (ev.selfDraw ? '' : ' · ' + whoHtml(ev.from) + '点炮');
+          addFeed('win', html);
+        }
+        break;
+      case 'settle':
+        var ws = (ev.winners || []).map(function (w) { return windName(w); }).join('、');
+        addFeed('win', '本局结算 · ' + (ws ? '和牌：' + ws : '荒庄') + ' · 查花猪 / 查大叫已结算');
+        break;
+      case 'drawGame':
+        addFeed('info', '牌墙摸尽 · 流局荒庄');
+        break;
+      default:
+        break;
+    }
+  }
+
+  function announceTenpai(ev, analyses, st, variant) {
+    if (!analyses) return;
+    if (ev.type === 'win' || ev.type === 'settle' || ev.type === 'drawGame' || ev.type === 'deal' || ev.type === 'dingque') return;
+    for (var p = 0; p < 4; p++) {
+      if (tenpaiAnnounced[p]) continue;
+      var hidden = !godView && !replay.active && p !== 0 && !(isSichuan(variant) && hasSichuanWon(st.players[p]));
+      if (hidden) continue;
+      var info = analyses[p];
+      if (!info || !info.ana) continue;
+      if (isSichuan(variant) && info.missing > 0) continue;
+      var need = 13 - 3 * st.players[p].melds.length;
+      if (st.players[p].hand.length === need && info.ana.shanten === 0) {
+        tenpaiAnnounced[p] = true;
+        Sound.tenpai();
+        var waits = (info.ana.waits || []).map(function (k) { return tileHtml(k); }).join(' ');
+        addFeed('tenpai', whoHtml(p) + ' 听牌 · 听 ' + (waits || '—') + ' · ' + (info.ana.ukeireCount || 0) + ' 张');
+      }
+    }
+  }
+
+  function onEvent(ev, st) {
+    if (inspect.active) clearInspector();
+    lastEvent = ev;
+    if (curRecord && !replay.active) curRecord.events.push({ ev: clone(ev), state: clone(st) });
+    if (ev.type === 'win') recordRoundWin(ev, st);
+    if (ev.type === 'draw') Sound.draw();
+    else if (ev.type === 'discard') Sound.discard();
+      else if (ev.type === 'claim') {
+      if (ev.claim === 'gang') Sound.gang();
+      else if (ev.claim === 'chi') Sound.chi();
+        else Sound.peng();
+      }
+      else if (ev.type === 'gang') Sound.gang();
+    else if (ev.type === 'dingque') Sound.dingque();
+    else if (ev.type === 'win') Sound.win((ev.fan || 0) >= 5);
+    else if (ev.type === 'settle') { Sound.settle(); if (!(ev.winners || []).length) Sound.lose(); }
+    else if (ev.type === 'drawGame') Sound.lose();
+
+    logEvent(ev, st);
+    var analyses = updateAnalysis(st);
+    announceTenpai(ev, analyses, st, stateVariant(st));
+
+    if (ev.type === 'win' && st.variant) {
+      var pats = (ev.patterns || []).map(function (x) { return x.name; }).join(' + ');
+      toast(whoHtml(ev.player) + ' ' + (ev.operation || (ev.selfDraw ? '自摸' : '胡牌')) + ' ' + tileHtml(ev.tile) + ' · ' + pats + ' · ' + scoreSummaryText(ev) + ' · ' + (ev.paidPoints != null ? ev.paidPoints : (ev.points || 0)) + ' 分/家' + (ev.xiqian ? ' · ' + ev.xiqian.chickens + '鸡喜钱 +' + ev.xiqian.perPlayer + '/家' : ''), 2800);
+    }
+  }
+
+  /* ----------------------------- 结果卡 ----------------------------- */
+  function setResultAutoText() {
+    if (!els.resultLayer || els.resultLayer.hidden) return;
+    if (awaitingNext !== null) els.resNext.textContent = autoNext ? '下一局即将开始…' : '自动连播已关闭';
+    else els.resNext.textContent = autoNext ? '下一局即将自动开始…' : '自动连播已关闭';
+  }
+
+  function fillDeltas(ev) {
+    var deltas = ev.deltas || [0, 0, 0, 0];
+    var html = '';
+    for (var p = 0; p < 4; p++) {
+      var d = deltas[p] || 0;
+      html += '<div class="rd ' + (d > 0 ? 'pos' : d < 0 ? 'neg' : '') + '">' +
+        '<span>' + windName(p) + '</span><b>' + signed(d) + '</b></div>';
+    }
+    els.resDeltas.innerHTML = html;
+  }
+
+  function showResult(ev, st) {
+    st = st || (game && game.state) || {};
+    els.resNextBtn.style.display = '';
+    showResultBefore();
+    var roundTag = WIND[st.roundWind] + st.handNo + '局';
+    if (ev.type === 'win') {
+      els.resKicker.textContent = '本局结束 · ' + roundTag + (ev.selfDraw ? '' : ' · ' + windName(ev.from) + '点炮');
+      els.resTitle.innerHTML = '<span class="win-who">' + windName(ev.player) + '</span> ' + (ev.selfDraw ? '自摸' : '胡牌');
+      // v2.9：用「和牌牌型贴图 + 各番型 / 合计番」的结算明细替换旧的纯文字行
+      els.resTile.style.display = 'none';
+      els.resTile.textContent = '';
+      els.resPatterns.style.display = 'none';
+      els.resPatterns.innerHTML = '';
+      els.resFan.parentNode.style.display = 'none';
+      if (els.resWins) {
+        var winList = roundWins.length ? roundWins.slice() : [winFromEvent(ev, st)];
+        els.resWins.innerHTML = resultWinRecapHtml(winList, st, stateVariant(st));
+        paintMjCanvases(els.resWins);
+      }
+      fillDeltas(ev);
+    } else {
+      els.resKicker.textContent = '本局结束 · ' + roundTag;
+      els.resTitle.innerHTML = '流局 <span class="win-who">荒庄</span>';
+      els.resTile.style.display = 'none';
+      els.resTile.textContent = '';
+      els.resPatterns.innerHTML = '<span>牌墙摸尽</span><span>无人和牌</span>';
+      els.resFan.parentNode.style.display = 'none';
+      els.resDeltas.innerHTML = '';
+      if (els.resWins) els.resWins.innerHTML = '';
+    }
+    els.resNext.textContent = autoNext ? '下一局即将自动开始…' : '自动连播已关闭';
+    els.resultLayer.hidden = false;
+  }
+
+  function showSettle(ev, st) {
+    st = st || (game && game.state) || {};
+    els.resNextBtn.style.display = '';
+    var meta = variantMeta(stateVariant(st));
+    showResultBefore();
+    var roundTag = WIND[st.roundWind] + st.handNo + '局';
+    els.resKicker.textContent = '本局结束 · ' + roundTag + ' · ' + meta.label;
+    els.resTitle.innerHTML = '<span class="win-who">' + meta.settleTitle + '</span>' + ((ev.winners || []).length ? '' : ' · 荒庄');
+    els.resTile.style.display = 'none';
+    els.resTile.textContent = '';
+    els.resPatterns.style.display = 'none';
+    els.resPatterns.innerHTML = '';
+    els.resFan.parentNode.style.display = 'none';
+    // v2.9：列出本局每一位和牌玩家的和牌牌面贴图 + 每个番型 + 合计番（血流多次和牌逐次列出）
+    if (els.resWins) {
+      var recaps = roundWins.slice();
+      if (recaps.length) {
+        els.resWins.innerHTML = resultWinRecapHtml(recaps, st, stateVariant(st));
+        var wonSeats = {};
+        recaps.forEach(function (w) { wonSeats[w.player] = 1; });
+        var losers = [];
+        for (var lp = 0; lp < 4; lp++) if (!wonSeats[lp]) losers.push(windName(lp));
+        if (losers.length) els.resWins.innerHTML += '<div class="win-recap-losers">未和牌：' + losers.join('、') + '</div>';
+      } else {
+        els.resWins.innerHTML = '<div class="win-recap-empty">本局无人和牌</div>';
+      }
+      paintMjCanvases(els.resWins);
+    }
+    // 结算卡展示「整局总分变化」（含此前各次和牌/刮风），而不仅是 settle 事件本身的收付
+    var totalDeltas = [0, 0, 0, 0];
+    for (var di = 0; di < 4; di++) {
+      var curScore = (st.players[di] && st.players[di].score) || 0;
+      totalDeltas[di] = curScore - ((roundStartScores && roundStartScores[di]) || 0);
+    }
+    fillDeltas({ deltas: totalDeltas });
+    var detail = '';
+    (ev.items || []).forEach(function (it) {
+      var lab = it.kind === 'huazhu' ? '查花猪' : (it.kind === 'dajiao' ? '查大叫' : (it.kind === 'xianggong_big' ? '大相公赔满' : '小相公赔叫'));
+      detail += '<div class="res-line"><span>' + lab + ' · ' + windName(it.from) + ' → ' + windName(it.to) + '</span><b>' + windName(it.to) + ' +' + it.points + '</b></div>';
+    });
+    if (!detail) detail += '<div class="res-line"><span>查花猪 / 查大叫</span><b>无赔付</b></div>';
+    var tp = [];
+    (ev.tenpai || []).forEach(function (t, i) { if (t) tp.push(windName(i)); });
+    detail += '<div class="res-line"><span>听牌</span><b>' + (tp.length ? tp.join('、') : '无') + '</b></div>';
+    els.resDetail.innerHTML = detail;
+    els.resNext.textContent = autoNext ? '下一局即将自动开始…' : '自动连播已关闭';
+    els.resultLayer.hidden = false;
+  }
+
+  function hideResult() { els.resultLayer.hidden = true; }
+
+  /* ----------------------------- 实时接入（外部真实牌局事件流） ----------------------------- */
+  function liveBarUpdate(text) {
+    if (!els.livebar) return;
+    if (text) els.liveStatus.textContent = text;
+    els.liveCount.textContent = live.count + ' 条事件';
+  }
+
+  function liveCleanup() {
+    live.active = false;
+    live.count = 0;
+    live.state = null;
+    if (live.ws) { try { live.ws.close(); } catch (e) {} live.ws = null; }
+    document.body.classList.remove('livefeed');
+    if (els.livebar) els.livebar.hidden = true;
+  }
+
+  function liveEnqueue(fn) {
+    live.queue = live.queue.then(function () {
+      return fn().catch(function (e) {
+        console.error(e);
+        if (els.liveStatus) els.liveStatus.textContent = '接入出错：' + e.message;
+      });
+    }, function () {});
+    return live.queue;
+  }
+
+  async function liveApplyRound(msg) {
+    if (!msg || !msg.deal || !msg.state) { toast('实时接入：round 消息需要 deal 与 state'); return; }
+    if (replay.active) hardExitReplay();
+    gen++;
+    var myGen = gen;
+    cancelPendingDecision();
+    if (awaitingNext) { var f = awaitingNext; awaitingNext = null; f(); }
+    scene.ticker.clear();
+    hideResult();
+    hideDecisionUI();
+    setPaused(false);
+    live.active = true;
+    live.variant = (msg.variant && VARIANTS[msg.variant]) ? msg.variant : ((msg.state && msg.state.variant) || 'tuidaohu');
+    if (!VARIANTS[live.variant]) live.variant = 'tuidaohu';
+    live.count = 0;
+    live.state = msg.state;
+    document.body.classList.add('livefeed');
+    document.body.classList.remove('replaying', 'awaiting');
+    els.livebar.hidden = false;
+    els.liveStatus.textContent = '牌局进行中';
+    els.liveCount.textContent = '0 条事件';
+    lastDeal = msg.deal;
+    lastEvent = null;
+    roundWins = [];
+    if (inspect.active) clearInspector();
+    closeShapeModal();
+    if (els.diceCallout) els.diceCallout.hidden = true;
+    pendingDicePlan = normalizeDicePlan(msg.dice, msg.deal.dealer || 0, live.variant);
+    roundStartScores = (msg.deal.scores && msg.deal.scores.length === 4)
+      ? msg.deal.scores.slice()
+      : msg.state.players.map(function (p) { return p.score || 0; });
+    scene.instant = true;
+    await scene.startRound(msg.deal, msg.state, { dice: pendingDicePlan });
+    scene.instant = false;
+    if (!live.active || myGen !== gen) return;
+    if (scene) scene.enableTileInspect(handleTileInspect);
+    els.feed.innerHTML = '';
+    feedCount = 0;
+    lastLogHtml = '';
+    els.eventCount.textContent = '0';
+    addRoundSeparator(msg.deal);
+    addFeed('info', '实时接入 · ' + variantMeta(live.variant).label + ' · 来自外部牌局事件流');
+    updateAnalysis(msg.state);
+    liveBarUpdate('牌局进行中');
+  }
+
+  async function liveApplyEvent(msg) {
+    if (!live.active) return;
+    if (!msg.ev || !msg.state) { toast('实时接入：event 消息需要 ev 与 state'); return; }
+    if (inspect.active) clearInspector();
+    closeShapeModal();
+    var myGen = gen;
+    var ev = msg.ev, st = msg.state;
+    await scene.handle(ev, st);
+    if (!live.active || myGen !== gen) return;
+    live.count++;
+    live.state = st;
+    lastEvent = ev;
+    if (ev.type === 'win' && st.variant) scene.setActiveSeat(st.turn != null ? st.turn : ev.player, false);
+    logEvent(ev, st);
+    var analyses = updateAnalysis(st);
+    announceTenpai(ev, analyses, st, live.variant);
+    var endedNow = false;
+    if (ev.type === 'win' && !isSichuan(live.variant)) { showResult(ev, st); endedNow = true; }
+    else if (ev.type === 'win' && st.variant) {
+      var pats = (ev.patterns || []).map(function (x) { return x.name; }).join(' + ');
+    toast(whoHtml(ev.player) + ' ' + (ev.selfDraw ? '自摸' : '胡牌') + ' ' + tileHtml(ev.tile) + ' · ' + pats + ' · ' + scoreSummaryText(ev), 2400);
+    } else if (ev.type === 'settle') { showSettle(ev, st); endedNow = true; }
+    else if (ev.type === 'drawGame') { showResult(ev, st); endedNow = true; }
+    if (endedNow) {
+      els.resNext.textContent = '实时接入 · 等待外部牌局下一局数据…';
+      els.resNextBtn.style.display = 'none';
+    }
+    liveBarUpdate(endedNow ? '本局结束 · 等待下一局' : '牌局进行中');
+  }
+
+  function liveExit() {
+    if (!live.active && !live.ws) return;
+    var ws = live.ws;
+    liveCleanup();
+    if (ws) { try { ws.close(); } catch (e) {} }
+    if (!replay.active) beginRound(false);
+  }
+
+  function liveConnect(url) {
+    try {
+      if (live.ws) { try { live.ws.close(); } catch (e) {} live.ws = null; }
+      var ws = new WebSocket(url);
+      live.ws = ws;
+      ws.onopen = function () { if (live.ws === ws) { if (els.liveStatus) els.liveStatus.textContent = '已连接 · 等待牌局'; } };
+      ws.onmessage = function (m) {
+        var msg; try { msg = JSON.parse(m.data); } catch (e) { return; }
+        if (msg && msg.__mjLive) handleLiveMessage(msg);
+      };
+      ws.onerror = function () { if (live.ws === ws) { if (els.liveStatus) els.liveStatus.textContent = '连接出错'; toast('实时接入连接失败：' + url, 2600); } };
+      ws.onclose = function () {
+        if (live.ws === ws) {
+          live.ws = null;
+          if (live.active) { els.liveStatus.textContent = '连接已断开'; liveBarUpdate(); }
+        }
+      };
+    } catch (e) { console.error(e); toast('实时接入失败：' + e.message, 2600); }
+  }
+
+  function handleLiveMessage(msg) {
+    if (!msg || !msg.__mjLive) return;
+    if (msg.kind === 'exit') { liveEnqueue(function () { liveExit(); return Promise.resolve(); }); return; }
+    if (msg.kind === 'round') { liveEnqueue(function () { return liveApplyRound(msg); }); return; }
+    if (msg.kind === 'event') { liveEnqueue(function () { return liveApplyEvent(msg); }); return; }
+  }
+
+  /* ----------------------------- 决策（上手 / 定缺） ----------------------------- */
+  function hideDecisionUI() {
+    els.decisionBar.hidden = true;
+    els.dingqueModal.hidden = true;
+    if (els.decAi) els.decAi.hidden = true;
+    closeShapeModal();
+    document.body.classList.remove('awaiting');
+    if (scene) scene.disableHandPick();
+    if (inspect.active) clearInspector();
+  }
+
+  function finishDecision(action) {
+    if (!pendingDecision) return;
+    var pd = pendingDecision;
+    pendingDecision = null;
+    hideDecisionUI();
+    pd.resolve(action);
+  }
+
+  function cancelPendingDecision() {
+    if (!pendingDecision) return;
+    var pd = pendingDecision;
+    pendingDecision = null;
+    hideDecisionUI();
+    pd.resolve(null);
+  }
+
+  function addDecButton(labelHtml, cls, action, title) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'dec-btn ' + (cls || '');
+    b.innerHTML = labelHtml;
+    if (title) b.title = title;
+    b.addEventListener('click', function () { Sound.ui(); finishDecision(action); });
+    els.decActions.appendChild(b);
+    return b;
+  }
+
+  function showDecisionBar(ev) {
+    els.decisionBar.hidden = false;
+    document.body.classList.add('awaiting');
+    els.decActions.innerHTML = '';
+    els.decKicker.textContent = '轮到你 · ' + windName(ev.player);
+    var opt = ev.options || {};
+    if (els.decAi) { els.decAi.hidden = true; els.decAi.innerHTML = ''; }
+    if (ev.kind === 'discard') {
+      var st = game.state;
+      var hand = st.players[ev.player].hand;
+      var legal = (opt.legalTiles && opt.legalTiles.length) ? opt.legalTiles : [];
+      if (!legal.length) {
+        var seen = {};
+        hand.forEach(function (k) { if (!seen[k]) { seen[k] = 1; legal.push(k); } });
+      }
+      var recDiscard = opt.recommend && opt.recommend.discard != null ? opt.recommend.discard : (ev.recommendAction ? ev.recommendAction.tile : null);
+      els.decText.innerHTML = '点手牌看张数 / 概率 / 讲解，再点一次打出' +
+        (recDiscard != null ? ' <span class="hint-dim">· AI 建议 ' + MJEngine.KIND_NAMES[recDiscard] + '</span>' : '');
+      legal.forEach(function (k) {
+        var cnt = kindCount(hand, k);
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'dec-btn tilebtn' + (k === recDiscard ? ' primary' : '');
+        b.dataset.tile = String(k);
+        b.innerHTML = '<span class="tn ' + suitClass(k) + '">' + MJEngine.KIND_NAMES[k] + '</span>' + (cnt > 1 ? '<span class="dec-tilecount">×' + cnt + '</span>' : '');
+        b.addEventListener('click', function () {
+          Sound.ui();
+          var same = inspect.sel && !inspect.sel.hidden && inspect.sel.kind === k && inspect.sel.zone === 'hand' && inspect.sel.seat === ev.player;
+          if (same) { finishDecision({ type: 'discard', tile: k }); return; }
+          showInspector({ seat: ev.player, zone: 'hand', kind: k });
+        });
+        els.decActions.appendChild(b);
+      });
+      addDecButton('让 AI 打', 'pass', ev.recommendAction, '按 AI 建议出牌');
+      scene.enableTileInspect(handleTileInspect);
+    } else if (ev.kind === 'claim') {
+      els.decText.innerHTML = whoHtml(ev.from) + ' 打出 ' + tileHtml(ev.tile) + ' · 要怎么做？';
+      var rec = ev.recommendAction || { type: 'claim', claim: 'pass' };
+      var recTag = '<span class="dec-rec">AI 建议</span>';
+      if (opt.canWin) addDecButton('胡' + (rec.claim === 'win' ? recTag : ''), 'win' + (rec.claim === 'win' ? ' primary' : ''), { type: 'claim', claim: 'win' }, '和牌');
+      if (opt.canGang) addDecButton('杠' + (rec.claim === 'gang' ? recTag : ''), rec.claim === 'gang' ? 'primary' : '', { type: 'claim', claim: 'gang' }, '明杠');
+      if (opt.canPeng) addDecButton('碰' + (rec.claim === 'peng' ? recTag : ''), rec.claim === 'peng' ? 'primary' : '', { type: 'claim', claim: 'peng' }, '碰');
+      if (opt.chi && opt.chi.length) {
+        opt.chi.forEach(function (tiles) {
+          var label = '吃 ' + tiles.map(function (k) { return '<span class="tn ' + suitClass(k) + '">' + MJEngine.KIND_NAMES[k] + '</span>'; }).join('');
+          var isRecChi = rec.claim === 'chi' && rec.tiles && rec.tiles.length === tiles.length && rec.tiles.every(function (k, i) { return k === tiles[i]; });
+          addDecButton(label + (isRecChi ? recTag : ''), isRecChi ? 'primary' : '', { type: 'claim', claim: 'chi', tiles: tiles }, '吃');
+        });
+      }
+      addDecButton('过' + (rec.claim === 'pass' ? recTag : ''), 'pass' + (rec.claim === 'pass' ? ' primary' : ''), { type: 'claim', claim: 'pass' }, '不操作');
+      if (els.decAi) {
+        els.decAi.hidden = false;
+        els.decAi.innerHTML = 'AI 建议：<b>' + claimActLabel(rec) + '</b> · 看对比 / 为什么 ›';
+      }
+      scene.disableHandPick();
+    } else {
+      finishDecision(ev.recommendAction);
+    }
+  }
+
+  function showDingque(ev) {
+    els.dingqueModal.hidden = false;
+    document.body.classList.add('awaiting');
+    var opt = ev.options || {};
+    var counts = opt.counts || [0, 0, 0];
+    var rec = opt.recommend;
+    els.dqOptions.innerHTML = '';
+    for (var s = 0; s < 3; s++) {
+      (function (suit) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'dq-opt' + (suit === rec ? ' rec' : '');
+        b.innerHTML = (suit === rec ? '<span class="dq-rec">AI 建议</span>' : '') +
+          '<span class="dq-suit">' + SUITS[suit] + '</span>' +
+          '<span class="dq-name">' + SUITS[suit] + '门</span>' +
+          '<span class="dq-count">手里 ' + (counts[suit] || 0) + ' 张</span>';
+        b.addEventListener('click', function () { Sound.ui(); finishDecision({ type: 'dingque', suit: suit }); });
+        els.dqOptions.appendChild(b);
+      })(s);
+    }
+    scene.disableHandPick();
+  }
+
+  function resolveDecision(ev, g) {
+    if (playMode === 'watch' || ev.player !== 0) {
+      return new Promise(function (resolve) {
+        // 用 ticker.sleep 而不是 setTimeout：暂停时 AI 的“思考”也一起冻结
+        scene.ticker.sleep(0.24).then(function () { resolve(g === gen ? ev.recommendAction : null); });
+      });
+    }
+    pendingDecision = { ev: ev, resolve: null };
+    return new Promise(function (resolve) {
+      pendingDecision.resolve = resolve;
+      if (ev.kind === 'dingque') showDingque(ev);
+      else if (ev.kind === 'discard' || ev.kind === 'claim') showDecisionBar(ev);
+      else finishDecision(ev.recommendAction);
+    });
+  }
+
+  /* ----------------------------- 回合生命周期 ----------------------------- */
+  function hideLoading() {
+    if (!els.loading || els.loading.classList.contains('done')) return;
+    els.loading.classList.add('done');
+    setTimeout(function () { if (els.loading) els.loading.style.display = 'none'; }, 520);
+  }
+
+  // 进复盘时用来「硬退出」，不自动开新局
+  function hardExitReplay() {
+    replay.active = false;
+    replay.token++;
+    replay.playing = false;
+    replayState = null;
+    replayLastEv = null;
+    scene.instant = false;
+    if (scene) scene.ticker.clear();
+    document.body.classList.remove('replaying');
+    els.replaybar.hidden = true;
+    if (scene) scene.clearHintTile();
+    setPaused(false);
+  }
+
+  async function beginRound(isFirst) {
+    var g = ++gen;
+    if (live.active) liveCleanup();
+    awaitingNext = null;
+    lastEvent = null;
+    currentAnalyses = null;
+    analysisCache.clear();
+    tenpaiAnnounced = [false, false, false, false];
+    roundWins = [];
+    stepping = false;
+    hideResult();
+    cancelPendingDecision();
+    if (inspect.active) clearInspector();
+    closeShapeModal();
+    if (els.diceCallout) els.diceCallout.hidden = true;
+    if (replay.active) {
+      replay.active = false;
+      replay.token++;
+      document.body.classList.remove('replaying');
+      els.replaybar.hidden = true;
+      replayState = null;
+      if (scene) scene.instant = false;
+    }
+    setPaused(false);
+    if (scene) scene.instant = false;
+    if (scene) scene.enableTileInspect(handleTileInspect);
+
+    var deal;
+    try { deal = game.startRound(); }
+    catch (e) { console.error(e); toast('开局失败：' + e.message, 3000); return; }
+    lastDeal = deal;
+    pendingDicePlan = makeDicePlan(deal.dealer || 0, currentVariant);
+    roundStartScores = (deal.scores && deal.scores.length === 4)
+      ? deal.scores.slice()
+      : game.state.players.map(function (p) { return p.score || 0; });
+    curRecord = {
+      version: 2, variant: currentVariant,
+      deal: clone(deal), dealState: clone(game.state), dice: clone(pendingDicePlan), events: [],
+      createdAt: new Date().toISOString()
+    };
+
+    var startPromise;
+    try { startPromise = scene.startRound(deal, game.state, { dice: pendingDicePlan }); }
+    catch (e) { console.error(e); return; }
+
+    if (isFirst) hideLoading();
+
+    updateAnalysis(game.state);
+    addRoundSeparator(deal);
+    if (isFirst) addFeed('info', '四家 AI 已入座 · ' + variantMeta(currentVariant).label + ' 演示开始');
+    await startPromise;
+    if (g !== gen) return;
+    updateAnalysis(game.state);
+    runLoop(g);
+  }
+
+  function requestNextRound() {
+    Sound.ui();
+    if (replay.active) { exitReplay(true); return; }
+    if (awaitingNext) {
+      var r = awaitingNext;
+      awaitingNext = null;
+      r();
+    } else {
+      beginRound(false);
+    }
+  }
+
+  async function runLoop(g) {
+    while (g === gen) {
+      var ev;
+      try { ev = game.next(); }
+      catch (e) { console.error(e); break; }
+      if (!ev) break;
+
+      if (ev.type === 'decision') {
+        var action = await resolveDecision(ev, g);
+        if (g !== gen) return;
+        if (!action) return;
+        try { game.act(action); }
+        catch (e) { console.error('act failed', e); toast('操作无效：' + e.message, 1800); }
+        continue;
+      }
+
+      var st = game.state;
+      try { await scene.handle(ev, st); }
+      catch (e) { console.error(e); }
+      if (g !== gen) return;
+
+      onEvent(ev, st);
+
+      if (ev.type === 'win' && !st.variant) {
+        showResult(ev, st);
+        await finishRound(g, ev);
+        return;
+      }
+      if (ev.type === 'win' && st.variant) {
+        // 四川：把指示框移到下一位（或继续行动的赢家）
+        scene.setActiveSeat(st.turn != null ? st.turn : ev.player, false);
+        await scene.ticker.sleep(ev.selfDraw ? 0.45 : 0.3);
+        if (g !== gen) return;
+        continue;
+      }
+      if (ev.type === 'settle') {
+        showSettle(ev, st);
+        await finishRound(g, ev);
+        return;
+      }
+      if (ev.type === 'drawGame') {
+        showResult(ev, st);
+        await finishRound(g, ev);
+        return;
+      }
+      if (stepping && !paused) { stepping = false; setPaused(true); }
+      var gap = ev.type === 'discard' ? 0.13 : (ev.type === 'claim' ? 0.2 : (ev.type === 'dingque' ? 0.32 : 0.04));
+      await scene.ticker.sleep(gap);
+      if (g !== gen) return;
+    }
+  }
+
+  function finishRound(g, ev) {
+    if (curRecord) {
+      lastCompletedRecord = curRecord;
+      recentRecords.unshift(curRecord);
+      recentRecords = recentRecords.slice(0, 4);
+    }
+    stepping = false;
+    return new Promise(function (resolve) {
+      if (autoNext) {
+        els.resNext.textContent = '下一局即将自动开始…';
+        scene.ticker.sleep(5.4).then(function () {
+          if (g === gen) beginRound(false);
+          resolve();
+        });
+      } else {
+        els.resNext.textContent = '自动连播已关闭 · 等你点「下一局」';
+        awaitingNext = function () {
+          awaitingNext = null;
+          if (g === gen) beginRound(false);
+          resolve();
+        };
+      }
+    });
+  }
+
+  /* ----------------------------- 复盘 ----------------------------- */
+  function normalizeLog(log) {
+    if (!log || typeof log !== 'object') return null;
+    if (!log.deal || !Array.isArray(log.events) || !log.dealState) return null;
+    if (!log.deal.hands || log.deal.hands.length !== 4) return null;
+    var v = log.variant || 'tuidaohu';
+    if (!VARIANTS[v]) v = 'tuidaohu';
+    var out = {
+      version: 2, variant: v, deal: log.deal, dealState: log.dealState,
+      events: [], title: log.title || '', createdAt: log.createdAt || '',
+      dice: (log.dice && log.dice.a && log.dice.b) ? log.dice : null
+    };
+    for (var i = 0; i < log.events.length; i++) {
+      var it = log.events[i];
+      if (!it || !it.ev || !it.state) continue;
+      out.events.push({ ev: it.ev, state: it.state });
+    }
+    if (!out.events.length) return null;
+    return clone(out);
+  }
+
+  function eventIsEnd(ev, variant) {
+    if (!ev) return false;
+    if (ev.type === 'settle' || ev.type === 'drawGame') return true;
+    if (ev.type === 'win' && !isSichuan(variant)) return true;
+    return false;
+  }
+
+  function applyReplaySceneSide(ev, st) {
+    if (ev.type === 'win' && st.variant) {
+      scene.setActiveSeat(st.turn != null ? st.turn : ev.player, true);
+    }
+  }
+
+  async function replayRebuild(index) {
+    var log = replay.log;
+    var st;
+    scene.ticker.clear();
+    scene.instant = true;
+    hideResult();
+    if (inspect.active) clearInspector();
+    if (els.diceCallout) els.diceCallout.hidden = true;
+    pendingDicePlan = normalizeDicePlan(log.dice, log.deal.dealer || 0, log.variant);
+    await scene.startRound(log.deal, log.dealState, { dice: pendingDicePlan });
+    st = log.dealState;
+    roundStartScores = (log.deal.scores && log.deal.scores.length === 4)
+      ? log.deal.scores.slice()
+      : log.dealState.players.map(function (p) { return p.score || 0; });
+    for (var i = 0; i < index; i++) {
+      var it = log.events[i];
+      st = it.state;
+      await scene.handle(it.ev, st);
+      applyReplaySceneSide(it.ev, st);
+    }
+    scene.instant = false;
+    replay.index = index;
+    replayState = st;
+    lastEvent = index > 0 ? log.events[index - 1].ev : null;
+    replayLastEv = lastEvent;
+    // rebuild feed
+    els.feed.innerHTML = '';
+    feedCount = 0;
+    lastLogHtml = '';
+    els.eventCount.textContent = '0';
+    addRoundSeparator(log.deal);
+    addFeed('info', '复盘 · ' + (replay.sourceName || '牌谱') + ' · 共 ' + log.events.length + ' 步');
+    for (var j = 0; j < index; j++) logEvent(log.events[j].ev, log.events[j].state);
+    // analysis without recomputing from game
+    updateAnalysis(st);
+    updateReplayUI();
+  }
+
+  async function runReplayLoop(token) {
+    while (replay.active && token === replay.token && replay.playing) {
+      if (replay.index >= replay.log.events.length) {
+        replay.playing = false;
+        updateReplayUI();
+        break;
+      }
+      var item = replay.log.events[replay.index];
+      scene.instant = false;
+      await scene.handle(item.ev, item.state);
+      if (!replay.active || token !== replay.token) return;
+      replay.index++;
+      replayState = item.state;
+      lastEvent = item.ev;
+      replayLastEv = item.ev;
+      applyReplaySceneSide(item.ev, item.state);
+      logEvent(item.ev, item.state);
+      updateAnalysis(item.state);
+      updateReplayUI();
+      if (eventIsEnd(item.ev, replay.variant)) {
+        replay.playing = false;
+        updateReplayUI();
+        break;
+      }
+      await scene.ticker.sleep(0.55);
+      if (!replay.active || token !== replay.token) return;
+    }
+  }
+
+  function updateReplayPlayUI() {
+    if (!els.replayPlayIco) return;
+    els.replayPlayIco.textContent = (!paused && replay.playing) ? '❚❚' : '▶';
+  }
+
+  function updateReplayUI() {
+    if (!els.replaybar) return;
+    if (!replay.active) { els.replaybar.hidden = true; return; }
+    els.replaybar.hidden = false;
+    var n = replay.log.events.length;
+    els.replayRange.max = String(n);
+    els.replayRange.value = String(replay.index);
+    els.replayStep.textContent = replay.index + ' / ' + n;
+    updateReplayPlayUI();
+    var cap = '第 ' + replay.index + ' 步 / ' + n + ' · ';
+    if (replay.index === 0) cap += '发牌完成 · 点击 ▶ 播放，或拖动进度条跳转';
+    else cap += (lastLogHtml || '');
+    els.replayCaption.innerHTML = cap;
+  }
+
+  async function replaySeek(index) {
+    if (!replay.active) return;
+    index = Math.max(0, Math.min(replay.log.events.length, index));
+    var wasPlaying = replay.playing && !paused;
+    replay.token++;
+    scene.ticker.clear();
+    setPaused(true);
+    replay.playing = false;
+    await replayRebuild(index);
+    if (wasPlaying) {
+      replay.playing = true;
+      replay.token++;
+      setPaused(false);
+      runReplayLoop(replay.token);
+    } else {
+      updateReplayUI();
+    }
+  }
+
+  function replayTogglePlay() {
+    if (!replay.active) return;
+    if (!paused) { setPaused(true); updateReplayPlayUI(); return; }
+    if (!replay.playing) {
+      if (replay.index >= replay.log.events.length) { replaySeek(0); return; }
+      replay.playing = true;
+      replay.token++;
+      setPaused(false);
+      runReplayLoop(replay.token);
+    } else {
+      setPaused(false);
+    }
+    updateReplayPlayUI();
+  }
+
+  async function enterReplay(log, sourceName) {
+    var norm = normalizeLog(log);
+    if (!norm) { toast('牌谱格式不正确（需要 deal / dealState / events）', 2600); return; }
+    if (live.active) liveCleanup();
+    if (!replay.active) {
+      gen++;
+      cancelPendingDecision();
+      if (awaitingNext) { var f = awaitingNext; awaitingNext = null; f(); }
+      scene.ticker.clear();
+      setPaused(true);
+    } else {
+      replay.token++;
+      scene.ticker.clear();
+    }
+    replay.active = true;
+    replay.log = norm;
+    replay.variant = norm.variant;
+    replay.index = 0;
+    roundWins = [];
+    replay.playing = false;
+    replay.sourceName = sourceName || norm.title || '牌谱';
+    replay.token++;
+    document.body.classList.add('replaying');
+    document.body.classList.remove('awaiting');
+    els.replaybar.hidden = false;
+    hideResult();
+    hideDecisionUI();
+    if (inspect.active) clearInspector();
+    closeShapeModal();
+    if (els.diceCallout) els.diceCallout.hidden = true;
+    if (scene) scene.disableTileInspect();
+    try {
+      await replayRebuild(0);
+      if (!replay.active) return;
+      replay.playing = true;
+      replay.token++;
+      setPaused(false);
+      runReplayLoop(replay.token);
+    } catch (e) { console.error(e); toast('复盘失败：' + e.message, 2600); }
+  }
+
+  function exitReplay(startNewRound) {
+    if (!replay.active) return;
+    hardExitReplay();
+    if (startNewRound) beginRound(false);
+  }
+
+  function openReplayCurrent() {
+    if (replay.active) return;
+    var log = null, label = '';
+    if (curRecord && curRecord.events && curRecord.events.length >= 3) { log = curRecord; label = '当前牌局'; }
+    else if (lastCompletedRecord) { log = lastCompletedRecord; label = '上一局'; }
+    else if (curRecord && curRecord.events && curRecord.events.length) { log = curRecord; label = '当前牌局'; }
+    if (!log) {
+      var sample = window.MJ_REPLAY_SAMPLES && window.MJ_REPLAY_SAMPLES.tuidaohu;
+      if (sample) { enterReplay(sample, '示例 · 推倒胡'); return; }
+      toast('还没有可复盘的牌局'); return;
+    }
+    enterReplay(log, label);
+  }
+
+  function loadReplaySample(key) {
+    var sample = window.MJ_REPLAY_SAMPLES && window.MJ_REPLAY_SAMPLES[key];
+    if (!sample) { toast('示例牌谱不存在'); return; }
+    var labels = { tuidaohu: '示例 · 推倒胡', xuezhan: '示例 · 四川血战', xueliu: '示例 · 血流成河', jiajiang: '示例 · 夹江幺鸡' };
+    enterReplay(sample, labels[key] || '示例牌谱');
+  }
+
+  function downloadReplay() {
+    var log = replay.active ? replay.log : (curRecord && curRecord.events && curRecord.events.length ? curRecord : lastCompletedRecord);
+    if (!log || !log.events || !log.events.length) { toast('暂无牌谱可导出'); return; }
+    try {
+      var blob = new Blob([JSON.stringify(log)], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'mj-replay-' + (log.variant || 'tuidaohu') + '-' + Date.now() + '.json';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); if (a.parentNode) a.parentNode.removeChild(a); }, 1200);
+      toast('牌谱已导出（' + log.events.length + ' 步）');
+    } catch (e) { console.error(e); toast('导出失败'); }
+  }
+
+  function importReplayFile(file) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = JSON.parse(String(reader.result));
+        var norm = normalizeLog(data);
+        if (!norm) { toast('这份文件不是有效的牌谱（需要 deal / dealState / events）', 2800); return; }
+        enterReplay(norm, '导入 · ' + (file.name || '牌谱'));
+      } catch (e) {
+        console.error(e);
+        toast('牌谱解析失败：' + e.message, 2800);
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  /* ----------------------------- 模式 / 速度 / 暂停 / 单步 ----------------------------- */
+  function setPaused(p) {
+    paused = !!p;
+    if (scene) scene.ticker.paused = paused;
+    if (els.playTxt) els.playTxt.textContent = paused ? '继续' : '暂停';
+    if (els.playIco) els.playIco.textContent = paused ? '▶' : '❚❚';
+    if (els.playBtn) els.playBtn.setAttribute('aria-pressed', paused ? 'true' : 'false');
+    updateReplayPlayUI();
+  }
+
+  function updateRangeFill(input) {
+    if (!input) return;
+    var min = +input.min || 0.25, max = +input.max || 4, v = +input.value || 1;
+    var pct = Math.max(0, Math.min(100, (v - min) / (max - min) * 100));
+    input.style.background = 'linear-gradient(90deg, rgba(232,194,127,.78) 0%, rgba(232,194,127,.78) ' + pct + '%, rgba(255,255,255,.14) ' + pct + '%)';
+  }
+
+  function speedText(s) {
+    var t = (Math.round(s * 100) / 100).toString();
+    if (t.indexOf('.') < 0) t += '.0';
+    else if (t.length - t.indexOf('.') === 2) t += '0';
+    return t + '×';
+  }
+
+  function setSpeed(s) {
+    s = Math.max(0.25, Math.min(4, +s || 1));
+    speed = s;
+    if (scene) scene.ticker.speed = speed;
+    if (els.speedRange) { els.speedRange.value = String(speed); updateRangeFill(els.speedRange); }
+    if (els.speedVal) els.speedVal.textContent = speedText(speed);
+    if (els.replaySpeedRange) { els.replaySpeedRange.value = String(speed); updateRangeFill(els.replaySpeedRange); }
+    if (els.replaySpeedVal) els.replaySpeedVal.textContent = speedText(speed);
+    try { localStorage.setItem('mj_speed', String(speed)); } catch (e) {}
+  }
+
+  function stepForward() {
+    if (replay.active) { replaySeek(replay.index + 1); return; }
+    if (pendingDecision) return;
+    if (!els.resultLayer.hidden) return; // 结果卡阶段：等下一局
+    if (paused) {
+      stepping = true;
+      setPaused(false);
+    } else {
+      stepping = true; // 下一事件结束后暂停
+    }
+    Sound.ui();
+  }
+
+  function clearViewButtons() {
+    Array.prototype.forEach.call(els.viewSeg.querySelectorAll('button'), function (b) { b.classList.remove('on'); });
+  }
+  function setViewButton(name) {
+    clearViewButtons();
+    var b = els.viewSeg.querySelector('button[data-view="' + name + '"]');
+    if (b) b.classList.add('on');
+  }
+  function setView(name) {
+    if (!scene) return;
+    dismissHint();
+    orbitOn = false;
+    scene.setOrbit(false);
+    els.orbitBtn.classList.remove('on');
+    scene.setView(name);
+    setViewButton(name);
+    Sound.ui();
+  }
+  function toggleOrbit() {
+    if (!scene) return;
+    dismissHint();
+    orbitOn = !orbitOn;
+    els.orbitBtn.classList.toggle('on', orbitOn);
+    scene.setOrbit(orbitOn);
+    if (orbitOn) clearViewButtons();
+    Sound.ui();
+  }
+
+  async function applyGodView(on, silent) {
+    if (inspect.active) clearInspector();
+    godView = !!on;
+    if (els.godBtn) {
+      els.godBtn.classList.toggle('on', godView);
+      els.godBtn.textContent = godView ? '明牌' : '暗牌';
+    }
+    if (els.godTag) els.godTag.textContent = godView ? '明牌 · 实时' : '暗牌 · 实时';
+    if (scene) await scene.setGodView(godView);
+    updateAnalysis();
+    if (!silent) Sound.ui();
+  }
+
+  function toggleGod() { applyGodView(!godView); }
+
+  async function setPlayMode(mode) {
+    if (mode !== 'manual' && mode !== 'watch') return;
+    if (replay.active) return;
+    if (inspect.active) clearInspector();
+    playMode = mode;
+    Array.prototype.forEach.call(els.modeSeg.querySelectorAll('button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-mode') === mode);
+    });
+    document.body.classList.toggle('manual', mode === 'manual');
+    if (pendingDecision && mode === 'watch') {
+      finishDecision(pendingDecision.ev.recommendAction);
+    }
+    if (mode === 'manual') {
+      if (godView) await applyGodView(false, true);
+      toast('上手模式：你坐东家 · 点击手牌出牌', 2200);
+    } else {
+      if (!godView) await applyGodView(true, true);
+      toast('观战模式：四家由 AI 托管', 2000);
+    }
+    dismissHint();
+    Sound.ui();
+    updateAnalysis();
+  }
+
+  function toggleSound() {
+    soundOn = !soundOn;
+    Sound.setEnabled(soundOn);
+    els.soundBtn.classList.toggle('on', soundOn);
+    els.soundBtn.textContent = soundOn ? '音效 开' : '音效';
+    if (soundOn) Sound.ui();
+  }
+
+  function toggleTeach() {
+    teachOn = !teachOn;
+    els.teachBtn.classList.toggle('on', teachOn);
+    els.teachTip.hidden = !teachOn;
+    if (!teachOn && scene) scene.clearHintTile();
+    updateAnalysis();
+    if (teachOn) {
+      toast('教学提示已开启：推荐牌会加金边，左下角有讲解', 2200);
+    }
+    Sound.ui();
+  }
+
+  async function setStreaming(on) {
+    if (on && inspect.active) clearInspector();
+    streaming = !!on;
+    document.body.classList.toggle('streaming', streaming);
+    els.streamBar.hidden = !streaming;
+    els.streamBtn.classList.toggle('on', streaming);
+    if (streaming) {
+      dismissHint();
+      if (playMode === 'manual') { try { await setPlayMode('watch'); } catch (e) { console.error(e); } }
+      updateStream(game ? game.state : null);
+    }
+    Sound.ui();
+  }
+
+  function toggleStream() { setStreaming(!streaming); }
+
+  /* ----------------------------- 规则切换 ----------------------------- */
+  function updateVariantUI() {
+    els.variantLabel.textContent = variantMeta(currentVariant).label;
+    rebuildRuleUI();
+  }
+
+  function rebuildRuleUI() {
+    if (!els.ruleGrid) return;
+    var keys = ['tuidaohu', 'xuezhan', 'xueliu', 'jiajiang'];
+    els.ruleGrid.innerHTML = '';
+    keys.forEach(function (k) {
+      var m = VARIANTS[k];
+      var card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'rule-card' + (k === currentVariant ? ' on' : '');
+      card.dataset.rule = k;
+      card.innerHTML = '<div class="rc-name">' + m.label + '</div>' +
+        '<div class="rc-sub">' + m.sub + '</div>' +
+        '<div class="rc-desc">' + m.desc + '</div>' +
+        (k === currentVariant ? '<span class="rc-on">当前玩法</span>' : '');
+      card.addEventListener('click', function () {
+        if (k === currentVariant) { closeRules(); return; }
+        switchVariant(k);
+      });
+      els.ruleGrid.appendChild(card);
+    });
+    if (els.ruleNotes) {
+      els.ruleNotes.innerHTML = variantMeta(currentVariant).rules +
+        '<span class="rn-h">本局规则</span>夹江幺鸡：番型互斥（清碰8/清金钩钓16/清七对16/清龙七对32…）、胡牌操作（自摸2/杠开2/杠炮2/抢杠胡2/海底2/天胡16/地胡16…）、另加番（无鸡2/根2每根/三幺鸡8/四幺鸡32）；不设起胡门槛/7 番（128 倍）封顶；暗杠/补杠/抢杠胡/一炮多响/飞杠换回/3-4 鸡喜钱/自由桌上限/大小相公均按上文执行。';
+    }
+  }
+
+  function openRules() {
+    rebuildRuleUI();
+    els.rulesModal.hidden = false;
+    dismissHint();
+    Sound.ui();
+  }
+  function closeRules() { els.rulesModal.hidden = true; }
+
+  async function switchVariant(key) {
+    if (!VARIANTS[key]) return;
+    closeRules();
+    if (key !== 'tuidaohu' && !window.MJSichuan) { toast('四川/夹江幺鸡引擎未加载'); return; }
+    if (live.active) liveCleanup();
+    if (replay.active) hardExitReplay();
+    if (inspect.active) clearInspector();
+    closeShapeModal();
+    if (els.diceCallout) els.diceCallout.hidden = true;
+    if (key === currentVariant) { updateVariantUI(); return; }
+    currentVariant = key;
+    updateVariantUI();
+    gen++;
+    cancelPendingDecision();
+    if (awaitingNext) { var f = awaitingNext; awaitingNext = null; f(); }
+    scene.ticker.clear();
+    hideResult();
+    els.feed.innerHTML = '';
+    feedCount = 0;
+    lastLogHtml = '';
+    els.eventCount.textContent = '0';
+    createGame();
+    await beginRound(false);
+    toast('已切换玩法：' + variantMeta(key).label + ' · 新开一局', 2400);
+    Sound.ui();
+  }
+
+  /* ----------------------------- 事件绑定 ----------------------------- */
+  function bindUI() {
+    els.playBtn.addEventListener('click', function () { setPaused(!paused); Sound.ui(); });
+    els.stepBtn.addEventListener('click', stepForward);
+
+    els.speedRange.addEventListener('input', function () { setSpeed(+els.speedRange.value); });
+    els.replaySpeedRange.addEventListener('input', function () { setSpeed(+els.replaySpeedRange.value); });
+
+    els.nextBtn.addEventListener('click', requestNextRound);
+    els.resNextBtn.addEventListener('click', requestNextRound);
+
+    els.autoChk.addEventListener('change', function () {
+      autoNext = els.autoChk.checked;
+      Sound.ui();
+      if (autoNext && awaitingNext) {
+        var r = awaitingNext;
+        awaitingNext = null;
+        r();
+      } else {
+        setResultAutoText();
+      }
+    });
+
+    els.viewSeg.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-view]');
+      if (!b) return;
+      setView(b.getAttribute('data-view'));
+    });
+    els.orbitBtn.addEventListener('click', toggleOrbit);
+    els.godBtn.addEventListener('click', function () { toggleGod(); });
+    els.soundBtn.addEventListener('click', toggleSound);
+
+    // v2
+    els.modeSeg.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-mode]');
+      if (!b) return;
+      setPlayMode(b.getAttribute('data-mode'));
+    });
+    els.replayBtn.addEventListener('click', function () { Sound.ui(); openReplayCurrent(); });
+    els.streamBtn.addEventListener('click', function () { toggleStream(); });
+    els.teachBtn.addEventListener('click', toggleTeach);
+    els.ruleBtn.addEventListener('click', openRules);
+    els.rulesClose.addEventListener('click', closeRules);
+    els.rulesModal.addEventListener('click', function (e) { if (e.target === els.rulesModal) closeRules(); });
+    els.dingqueModal.addEventListener('click', function (e) {
+      // 定缺必须选一个，点遮罩不关闭
+    });
+
+    els.replayExit.addEventListener('click', function () { Sound.ui(); exitReplay(true); });
+    els.replayPrev.addEventListener('click', function () { Sound.ui(); replaySeek(replay.index - 1); });
+    els.replayNext.addEventListener('click', function () { Sound.ui(); replaySeek(replay.index + 1); });
+    els.replayPlay.addEventListener('click', function () { Sound.ui(); replayTogglePlay(); });
+    els.replayRange.addEventListener('change', function () { replaySeek(+els.replayRange.value); });
+    els.replaySample.addEventListener('change', function () {
+      var v = els.replaySample.value;
+      els.replaySample.value = '';
+      if (v) loadReplaySample(v);
+    });
+    els.replayImportBtn.addEventListener('click', function () { els.replayFile.click(); });
+    els.replayFile.addEventListener('change', function () {
+      var f = els.replayFile.files && els.replayFile.files[0];
+      els.replayFile.value = '';
+      if (f) importReplayFile(f);
+    });
+    els.replayExportBtn.addEventListener('click', downloadReplay);
+    els.streamExit.addEventListener('click', function () { setStreaming(false); });
+    els.liveExit.addEventListener('click', function () { Sound.ui(); liveExit(); });
+    els.insClose.addEventListener('click', function () { Sound.ui(); clearInspector(); });
+    els.insMore.addEventListener('click', function () { Sound.ui(); openDetailModal(); });
+    els.detailClose.addEventListener('click', function () { Sound.ui(); closeDetailModal(); });
+    els.detailModal.addEventListener('click', function (e) { if (e.target === els.detailModal) closeDetailModal(); });
+    els.advice.addEventListener('click', function () { openShapeModal(); });
+    els.decAi.addEventListener('click', function () { Sound.ui(); openClaimAdvice(); });
+    els.advice.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); openShapeModal(); }
+    });
+    els.shapeClose.addEventListener('click', function () { Sound.ui(); closeShapeModal(); });
+    els.shapeModal.addEventListener('click', function (e) { if (e.target === els.shapeModal) closeShapeModal(); });
+
+    // keyboard
+    window.addEventListener('keydown', function (e) {
+      var tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'Escape') {
+        if (!els.shapeModal.hidden) { closeShapeModal(); return; }
+        if (!els.detailModal.hidden) { closeDetailModal(); return; }
+        if (!els.rulesModal.hidden) { closeRules(); return; }
+        return;
+      }
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (replay.active) replayTogglePlay();
+        else setPaused(!paused);
+        Sound.ui();
+      } else if (e.key === 'ArrowLeft' && replay.active) { e.preventDefault(); replaySeek(replay.index - 1); }
+      else if (e.key === 'ArrowRight' && replay.active) { e.preventDefault(); replaySeek(replay.index + 1); }
+      else if (e.key === '1') setView('wide');
+      else if (e.key === '2') setView('east');
+      else if (e.key === '3') setView('top');
+      else if (e.key === 'g' || e.key === 'G') { toggleGod(); }
+      else if (e.key === 'o' || e.key === 'O') toggleOrbit();
+      else if (e.key === 'm' || e.key === 'M') toggleSound();
+      else if (e.key === 'n' || e.key === 'N') requestNextRound();
+      else if (e.key === 's' || e.key === 'S') stepForward();
+      else if (e.key === '[') { setSpeed(Math.round((speed - 0.25) * 100) / 100); }
+      else if (e.key === ']') { setSpeed(Math.round((speed + 0.25) * 100) / 100); }
+    });
+
+    window.addEventListener('pointerdown', function () {
+      if (soundOn) Sound.unlock();
+      dismissHint();
+    }, { passive: true });
+    window.addEventListener('keydown', dismissHint, { once: true });
+  }
+
+  /* ----------------------------- 启动 ----------------------------- */
+  async function init() {
+    if (!window.MJEngine) throw new Error('推倒胡引擎未加载');
+    if (!window.MahjongScene) throw new Error('场景脚本未加载');
+    if (!window.THREE) throw new Error('Three.js 未加载');
+    // v2.5：先加载上传的 34 张牌面贴图（js/tiles/*.png），再建场景，保证 3D 牌面 / 点牌详情 / 牌型弹窗全部用同一套图
+    if (window.TileArt && typeof window.TileArt.preload === 'function') {
+      try { await window.TileArt.preload(); } catch (e) { console.warn('牌面贴图加载失败，回退内置绘制', e); }
+    }
+
+    var qs = new URLSearchParams(window.location.search);
+    if (/[?&]bg=transparent/.test(window.location.search)) document.documentElement.classList.add('bg-transparent');
+
+    var qv = qs.get('variant');
+    if (qv && VARIANTS[qv]) currentVariant = qv;
+    if (currentVariant !== 'tuidaohu' && !window.MJSichuan) {
+      console.warn('四川引擎未加载，回退到推倒胡');
+      currentVariant = 'tuidaohu';
+    }
+    playMode = qs.get('mode') === 'manual' ? 'manual' : 'watch';
+    godView = playMode !== 'manual';
+    teachOn = qs.get('teach') === '1';
+    streaming = qs.get('stream') === '1';
+    if (streaming && playMode === 'manual') { playMode = 'watch'; godView = true; }
+
+    var sp = parseFloat(qs.get('speed') || '');
+    if (!isFinite(sp) || sp <= 0) {
+      try { sp = parseFloat(localStorage.getItem('mj_speed') || ''); } catch (e) { sp = NaN; }
+    }
+    if (!isFinite(sp) || sp <= 0) sp = 1;
+    speed = Math.max(0.25, Math.min(4, sp));
+
+    // 初始 URL 参数：示例牌谱自动进入复盘
+    var qr = qs.get('replay');
+    var qws = qs.get('ws') || qs.get('live');
+    var qseed = parseInt(qs.get('seed') || '', 10);
+    if (isFinite(qseed) && qseed >= 0) seedOverride = qseed >>> 0;
+
+    game = createGame();
+    scene = new MahjongScene($('gl'));
+    scene.onOrbitChange = function (on) {
+      if (!on) { orbitOn = false; els.orbitBtn.classList.remove('on'); }
+    };
+    scene.godView = godView;
+    scene.onDiceUpdate = function (info) { updateDiceCallout(info); };
+    scene.enableTileInspect(handleTileInspect);
+
+    buildRows();
+    bindUI();
+
+    // 初始 UI
+    setSpeed(speed);
+    setPaused(false);
+    els.godBtn.classList.toggle('on', godView);
+    els.godBtn.textContent = godView ? '明牌' : '暗牌';
+    els.godTag.textContent = godView ? '明牌 · 实时' : '暗牌 · 实时';
+    els.autoChk.checked = true;
+    autoNext = true;
+    Array.prototype.forEach.call(els.modeSeg.querySelectorAll('button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-mode') === playMode);
+    });
+    document.body.classList.toggle('manual', playMode === 'manual');
+    if (teachOn) { els.teachBtn.classList.add('on'); els.teachTip.hidden = false; }
+    if (streaming) { document.body.classList.add('streaming'); els.streamBar.hidden = false; els.streamBtn.classList.add('on'); }
+    rebuildRuleUI();
+
+    window.__MJ__ = {
+      get game() { return game; },
+      get scene() { return scene; },
+      get replay() { return replay; },
+      get replayState() { return replayState; },
+      get paused() { return paused; },
+      get lastEvent() { return lastEvent; },
+      get playMode() { return playMode; },
+      get variant() { return currentVariant; },
+      get streaming() { return streaming; },
+      get teachOn() { return teachOn; },
+      get pendingDecision() { return pendingDecision && pendingDecision.ev; },
+      get live() { return { active: live.active, variant: live.variant, count: live.count }; },
+      get inspect() { return { active: inspect.active, sel: inspect.sel }; },
+      get lastDice() { return pendingDicePlan; },
+      openDetail: openDetailModal,
+      openShape: openShapeModal,
+      openClaimAdvice: openClaimAdvice,
+      inspectTile: function (kind, seat, zone) {
+        showInspector({ kind: kind, seat: seat == null ? 0 : seat, zone: zone || 'hand' });
+      },
+      clearInspector: clearInspector,
+      liveApplyRound: liveApplyRound,
+      liveApplyEvent: liveApplyEvent,
+      liveExit: liveExit,
+      liveConnect: liveConnect,
+      beginRound: beginRound,
+      requestNextRound: requestNextRound,
+      togglePause: function () { setPaused(!paused); },
+      setPaused: setPaused,
+      stepForward: stepForward,
+      setView: setView,
+      setSpeed: setSpeed,
+      applyGodView: applyGodView,
+      toggleGod: toggleGod,
+      setPlayMode: setPlayMode,
+      setStreaming: setStreaming,
+      toggleTeach: toggleTeach,
+      switchVariant: switchVariant,
+      enterReplay: enterReplay,
+      exitReplay: exitReplay,
+      openReplayCurrent: openReplayCurrent,
+      replaySeek: replaySeek,
+      replayTogglePlay: replayTogglePlay,
+      loadReplaySample: loadReplaySample,
+      downloadReplay: downloadReplay,
+      showResult: showResult,
+      showSettle: showSettle,
+      hideResult: hideResult,
+      openRules: openRules,
+      closeRules: closeRules,
+      finishDecision: finishDecision
+    };
+
+    window.MJLive = {
+      get active() { return live.active; },
+      get variant() { return live.variant; },
+      get count() { return live.count; },
+      round: function (msg) { return liveEnqueue(function () { return liveApplyRound(msg); }); },
+      event: function (msg) { return liveEnqueue(function () { return liveApplyEvent(msg); }); },
+      push: function (msg) {
+        if (msg && msg.__mjLive) return handleLiveMessage(msg);
+        if (msg && msg.deal && msg.state) return liveEnqueue(function () { return liveApplyRound(msg); });
+        if (msg && msg.ev && msg.state) return liveEnqueue(function () { return liveApplyEvent(msg); });
+      },
+      exit: function () { return liveEnqueue(function () { liveExit(); return Promise.resolve(); }); },
+      connect: liveConnect
+    };
+    window.addEventListener('message', function (e) {
+      if (e.data && typeof e.data === 'object' && e.data.__mjLive) handleLiveMessage(e.data);
+    });
+
+    await beginRound(true);
+    if (teachOn) updateAnalysis(game.state);
+    window.__MJ_READY = true;
+
+    if (qr && window.MJ_REPLAY_SAMPLES && window.MJ_REPLAY_SAMPLES[qr]) {
+      setTimeout(function () { loadReplaySample(qr); }, 1600);
+    }
+    if (qws) setTimeout(function () { liveConnect(qws); }, 400);
+  }
+
+  window.addEventListener('error', function (e) { console.error('Global error:', e.message); });
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+
+  function start() {
+    init().catch(function (err) {
+      console.error(err);
+      if (els.loading) {
+        els.loading.classList.remove('done');
+        els.loading.style.display = '';
+        var txt = els.loading.querySelector('.loading-text');
+        if (txt) txt.textContent = '初始化失败：' + (err && err.message ? err.message : err);
+      }
+    });
+  }
+})();
