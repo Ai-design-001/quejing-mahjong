@@ -2311,3 +2311,40 @@ body.streaming .streambar {
   #shapeModal .shp-summary { gap: 4px; margin: 3px 0 5px; }
   #shapeModal .shp-tag { font-size: 8.5px; padding: 1px 5px; }
 }
+
+/* ============================================================
+   v5.12：iPad 横 / 竖屏适配补齐
+   - 横屏：轮到你时决策条放左右面板中间空隙（不再压住牌局分析 / 实时解说）
+   - 竖屏：轮到你时分析 / 解说整体上移到决策条上方（用 --dec-h 实际高度），互相不遮挡
+   - 相机 / 画布比例已由 scene.js 用 #stage 实际尺寸 + ResizeObserver 重算，横竖屏切换后牌桌不再变形
+   ============================================================ */
+@media (orientation: landscape) and (min-width: 900px) and (max-width: 1400px) and (min-height: 700px) {
+  body { --ipad-aw: 316px; --ipad-fw: 304px; --ipad-pad: 24px; --ipad-gap: 12px; }
+  body.awaiting .decisionbar {
+    left: calc(var(--ipad-pad) + var(--ipad-aw) + var(--ipad-gap));
+    right: calc(var(--ipad-pad) + var(--ipad-fw) + var(--ipad-gap));
+    transform: none; max-width: none; width: auto; bottom: 16px;
+    padding: 8px 10px; gap: 8px;
+  }
+  body.awaiting .decisionbar .dec-text { font-size: 12px; }
+  body.awaiting .decisionbar .dec-kicker { font-size: 9px; }
+  body.awaiting .decisionbar .dec-btn { height: 38px; padding: 0 12px; font-size: 12.5px; }
+  body.awaiting .decisionbar:has(.tilebtn) .dec-btn.tilebtn { height: 36px; padding: 0 10px; }
+  body.awaiting .decisionbar .dec-ai { font-size: 10px; padding: 3px 9px; }
+}
+@media (orientation: landscape) and (min-width: 900px) and (max-width: 1240px) and (min-height: 700px) {
+  body { --ipad-aw: 296px; --ipad-fw: 280px; }
+}
+@media (orientation: landscape) and (min-width: 900px) and (max-width: 1080px) and (min-height: 700px) {
+  body { --ipad-aw: 288px; --ipad-fw: 280px; }
+}
+
+@media (orientation: portrait) and (min-width: 768px) and (max-width: 1100px) and (min-height: 900px) {
+  body.awaiting .decisionbar {
+    left: 16px; right: 16px; transform: none; max-width: none; width: auto;
+    bottom: 16px; padding: 8px 12px; gap: 8px;
+  }
+  body.awaiting .analysis,
+  body.awaiting .feed { bottom: calc(var(--dec-h, 120px) + 28px + env(safe-area-inset-bottom, 0px)); }
+  body.awaiting .decisionbar .dec-btn.tilebtn { height: 38px; padding: 0 11px; }
+}

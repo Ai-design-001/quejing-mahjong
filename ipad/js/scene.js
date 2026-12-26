@@ -213,7 +213,8 @@
         this.realistic = false;
       }
     }
-    this.camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 120);
+    var _s0 = this._stageSize();
+    this.camera = new THREE.PerspectiveCamera(36, _s0.w / _s0.h, 0.1, 120);
     this.camera.position.set(0, 22.5, 20.2);
 
     var controls = new THREE.OrbitControls(this.camera, canvas);
@@ -259,7 +260,19 @@
     this.scene.add(this.tilesGroup);
 
     this._loopBound = this._loop.bind(this);
-    window.addEventListener('resize', this._onResize.bind(this));
+    // v5.12：尺寸/比例稳定化。iOS 捏合缩放时 window.innerWidth/innerHeight 会随可视视口变化，
+    // 但 #stage（canvas 的 CSS 盒子）没有变；旧代码拿 inner 尺寸更新 buffer → 宽高比不一致 → 牌桌变形。
+    // 现在全部以 #stage 实际盒子为准，并用 ResizeObserver + visualViewport + 多次延迟兜底。
+    this._onResizeBound = this._onResize.bind(this);
+    window.addEventListener('resize', this._onResizeBound);
+    window.addEventListener('orientationchange', function () {
+      [0, 80, 240, 520, 1000, 1600].forEach(function (ms) { setTimeout(self._onResizeBound, ms); });
+    });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', this._onResizeBound);
+    if (window.ResizeObserver && this.canvas && this.canvas.parentElement) {
+      try { this._stageRO = new ResizeObserver(this._onResizeBound); this._stageRO.observe(this.canvas.parentElement); } catch (e) {}
+    }
+    window.addEventListener('pageshow', this._onResizeBound);
     this._bindPointer();
     this._onResize();
     this._last = performance.now();
@@ -2008,19 +2021,32 @@
   };
 
   /* ----------------------------- 相机 ----------------------------- */
+  // v5.12：稳定尺寸 —— 以 canvas 所在 #stage 的实际 CSS 盒子为准（捏合缩放时 innerWidth/Height 会变）。
+  MahjongScene.prototype._stageSize = function () {
+    var st = this.canvas && this.canvas.parentElement;
+    var w = st ? st.clientWidth : 0, h = st ? st.clientHeight : 0;
+    if (!w || !h) {
+      w = document.documentElement.clientWidth || window.innerWidth || 1;
+      h = document.documentElement.clientHeight || window.innerHeight || 1;
+    }
+    return { w: Math.max(1, w), h: Math.max(1, h) };
+  };
+
   // v5.1：手机横屏（iPhone / Android 横拿）使用独立机位：放大牌桌并向右让出左侧分析栏
+  // v5.12：用 matchMedia 判断（与 CSS 同一套布局视口；不随捏合缩放变化）。
   MahjongScene.prototype._isLandscapePhone = function () {
-    var w = window.innerWidth, h = window.innerHeight;
-    return w > h && h <= 540 && w <= 1000;
+    try { return window.matchMedia('(orientation: landscape) and (max-height: 540px) and (max-width: 1000px)').matches; }
+    catch (e) { var w = window.innerWidth, h = window.innerHeight; return w > h && h <= 540 && w <= 1000; }
   };
 
   MahjongScene.prototype._isPortraitPhone = function () {
-    var w = window.innerWidth, h = window.innerHeight;
-    return h > w && w <= 600;
+    try { return window.matchMedia('(orientation: portrait) and (max-width: 600px)').matches; }
+    catch (e) { var w = window.innerWidth, h = window.innerHeight; return h > w && w <= 600; }
   };
 
   MahjongScene.prototype._fitFactor = function () {
-    var w = window.innerWidth, h = Math.max(1, window.innerHeight);
+    var _sz = this._stageSize();
+    var w = _sz.w, h = Math.max(1, _sz.h);
     var aspect = w / h;
     if (this._isLandscapePhone()) {
       // 横屏手机用电脑端 wide 机位：844/932 用 0.95，小机（≤667）略拉远避免牌桌压到左右面板
@@ -2037,7 +2063,7 @@
       return pf;
     }
     // 宽屏可适当拉近；窄屏与手机（底部有分析面板）留出更多边距
-    // iPad 竖屏 / 小窗保持原有取景（以前 effective 到 maxDistance 40 ≈ 1.37，现在显式封顶以保持不变）
+    // iPad 竖屏 / 小窗 / 桌面：按稳定的 #stage 宽高取景（移动端旋转 / 缩放后也能保持一致）
     if (w <= 900) return Math.min(1.37, Math.max(1.46, 1.52 / Math.max(0.4, aspect)));
     return Math.min(1.37, Math.max(0.86, 1.52 / Math.max(0.4, aspect)));
   };
@@ -2048,7 +2074,7 @@
     if (name === 'wide') {
       // 窄屏（手机/小窗）底部有分析面板：机位略上移，给手牌腾出空间
       // v5.2：手机横屏不再用竖屏的"上移机位"，而是和电脑端同款 wide 机位（居中、缩放）
-      base = (window.innerWidth <= 900 && !this._isLandscapePhone())
+      base = (this._stageSize().w <= 900 && !this._isLandscapePhone())
         ? { pos: [0, 22.9, 21.4], target: [0, 0.1, 3.25] }
         : { pos: [0, 22.5, 20.2], target: [0, 0.1, 1.75] };
     }
@@ -2097,12 +2123,27 @@
   };
 
   MahjongScene.prototype._onResize = function () {
-    var w = window.innerWidth, h = window.innerHeight;
+    if (!this.renderer || !this.camera || !this.canvas) return;
+    var sz = this._stageSize();
+    var w = sz.w, h = sz.h;
+    // 画布 buffer 永远按 #stage 的 CSS 盒子尺寸设置（不是 window.innerWidth/Height）：
+    // 这样捏合缩放、Safari 地址栏伸缩、多次横竖屏切换都不会让 buffer 比例和 CSS 比例不一致。
+    if (!this.downgraded) {
+      var dpr = window.devicePixelRatio || 1;
+      var maxDpr = Math.min(dpr, 3), pr;
+      if (this.quality === 'high') pr = this.softwareGL ? 1 : maxDpr;
+      else if (this.quality === 'low') pr = 0.7;
+      else pr = this.softwareGL ? 0.86 : maxDpr;
+      if (Math.abs(this.renderer.getPixelRatio() - pr) > 0.01) this.renderer.setPixelRatio(pr);
+    }
     this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / Math.max(1, h);
-    this.camera.updateProjectionMatrix();
-    // 横竖屏切换：立刻按当前视角重新取景（否则会沿用旧机位，牌桌变得过大/过小）
-    var layout = this._isLandscapePhone() ? 'L' : 'P';
+    var aspect = w / Math.max(1, h);
+    if (Math.abs(this.camera.aspect - aspect) > 0.0005) {
+      this.camera.aspect = aspect;
+      this.camera.updateProjectionMatrix();
+    }
+    // 横竖屏切换（手机 / iPad / 桌面都算）：布局类型变了就按当前视角重新取景
+    var layout = this._isLandscapePhone() ? 'LP' : (this._isPortraitPhone() ? 'PP' : (w > h ? 'WL' : 'WP'));
     if (this._layoutKey && this._layoutKey !== layout) {
       var cv = this.currentView || 'wide';
       var spec = this._viewSpec(cv);
