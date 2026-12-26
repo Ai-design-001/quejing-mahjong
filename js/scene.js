@@ -186,9 +186,11 @@
     var gpuName = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '';
     this.softwareGL = /swiftshader|llvmpipe|software/i.test(String(gpuName));
     var dpr = window.devicePixelRatio || 1;
-    if (this.quality === 'high') renderer.setPixelRatio(Math.min(dpr, 2));
+    // 清晰度：手机 2x/3x 屏按原生像素渲染（最高 3x）；此前封顶 2x 会让 3x 屏的 3D 画面发软
+    var maxDpr = Math.min(dpr, 3);
+    if (this.quality === 'high') renderer.setPixelRatio(this.softwareGL ? 1 : maxDpr);
     else if (this.quality === 'low') renderer.setPixelRatio(0.7);
-    else renderer.setPixelRatio(this.softwareGL ? 0.86 : Math.min(dpr, 2));
+    else renderer.setPixelRatio(this.softwareGL ? 0.86 : maxDpr);
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.shadowMap.enabled = this.quality !== 'low';
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -2101,6 +2103,11 @@
       }
     });
     if (this.softwareGL) this.renderer.setPixelRatio(0.72);
+    else if (!this._dprFallback) {
+      // 硬件 GPU 但帧率仍低：保留清晰度，只从原生 3x 回退到 2x（不再死守原生像素导致卡顿）
+      this._dprFallback = true;
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    }
     this._onResize();
   };
 
