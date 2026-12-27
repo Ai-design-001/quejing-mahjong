@@ -16,11 +16,11 @@
  *   · 定缺：每人选万/条/筒一门为缺。手中有缺门牌时必须先打缺门牌；缺门牌不能碰/杠；
  *     和牌时手里不能有缺门牌。夹江：幺鸡不视为条、不计入缺门要求。
  *   · 无吃；碰/明杠（从弃牌）。v3.0 JJ 幺鸡：可以「飞碰 / 飞杠」——真牌不够时用幺鸡补足；
- *     真碰 / 真杠优先于飞碰 / 飞杠；无暗杠/补杠/抢杠。
+ *     真碰 / 真杠优先于飞碰 / 飞杠。v5.0 起另含暗杠/补杠/抢杠胡/一炮多响/大小相公。
  *   · 明杠成立：放杠者立刻付杠者 2 分（刮风）；明杠后从牌墙补 1 张（replacement）。
  *   · 牌墙摸完（摸牌时 wallCount===0）→ settle（没有 drawGame）。
- *   · 一炮多响：不做。多家可和时按打牌者下家起顺时针第一家（和牌者唯一）。
- *   · 和牌必须不含缺门牌；夹江必须 ≥ minFan（4 番）。
+ *   · 一炮多响：v5.0 起默认支持；关闭后按打牌者下家起顺时针第一家（和牌者唯一）。
+ *   · 和牌必须不含缺门牌；夹江默认不设起胡门槛（规则模块可开启 4 番门槛）。
  *   · 番型（本引擎的番值表，均为相加；见 winFan/computeFan）：
  *       4 面子 + 雀头：普通型 → 平胡 1；全刻子/杠 → 碰碰胡 2（替代平胡）；
  *                       melds.length===4（金钩钓，4 副露单吊）再 +2。
@@ -28,13 +28,14 @@
  *       七对 2；七对里含四张同牌（按实际牌张数 =4）→ 龙七对 4（替代七对）。
  *       清一色 +4；根 +1/组（手里或副露中实际凑齐 4 张同牌，含杠）；自摸 +1；
  *       杠上花 +1（杠后补牌自摸）；夹江幺鸡只作听用/万能替代，不另设鸡番（不再每张 +1 番）。
- *       v4.0/v4.1（按录屏「游戏帮助→幺鸡麻将」规则，不换三张；夹江不设起胡门槛）：番型互斥（平胡1/碰碰胡2/清一色4/七对4/
+ *       v4.0/v4.1（按录屏「游戏帮助→幺鸡麻将」规则；默认不换三张、不设起胡门槛，v6.0 起换三张/门清/海底可选用）：番型互斥（平胡1/碰碰胡2/清一色4/七对4/
  *       金钩钓4/龙七对8/清碰8/清金钩钓16/清七对16/清龙七对32）× 胡牌操作（点炮1/自摸2/杠开2/
  *       杠炮2/海底捞月2/天胡16/地胡16）× 另加番（无鸡2/根2每根/三幺鸡8/四幺鸡32）；
  *       幺鸡可「飞碰/飞杠」；天胡=庄家起手第一张自摸，地胡=闲家起手第一张自摸；
  *       不设起胡门槛、封顶 7 番（128 倍）；fan 字段仍为 log2(倍数)。
  *       fan = min(rawFan, 封顶)；rawFan < minFan 不能和；points = 2^fan。
- *       封顶：血战/血流 6 番，夹江 7 番；起胡：血战/血流 1 番，夹江不设起胡门槛。
+ *       封顶：血战/血流 6 番，夹江 7 番；起胡：血战/血流 1 番，夹江默认不设起胡门槛。
+ *       v6.0：规则模块开关经 setRuleOptions 接入（见下方 RULE_DEFAULTS），每局开始时由 UI 同步。
  *   · 和牌结算：点炮 = 放炮者付 points；自摸 = 仍在局/未和牌的玩家各付 points
  *     （血战/夹江只算未和牌者；血流其余三家都付）。deltas 与 scores 自洽。
  *   · 终局 settle（3 家和牌 或 牌墙摸完）：
@@ -155,6 +156,39 @@
   Object.freeze(VARIANTS);
 
   /* =========================================================================
+   * 规则开关（v6.0）：把规则书里的「规则模块」接到真实判定。
+   * 默认全部沿用现有规则；setRuleOptions 由 UI 在每局开始时调用（下一局生效）。
+   *   qiangGang / anGang / multiWin / swapWild / chickenGift / freeCap /
+   *   xianggong / settleCheck / cap / noMinFan / flyClaim / haidi
+   * 新增可选：menqing（门清）、huanSanZhang（换三张）
+   * ========================================================================= */
+  var RULE_DEFAULTS = {
+    qiangGang: true, anGang: true, multiWin: true, swapWild: true,
+    chickenGift: true, freeCap: true, xianggong: true, settleCheck: true,
+    cap: true, noMinFan: true, flyClaim: true, haidi: true,
+    menqing: false, huanSanZhang: false
+  };
+  var activeRules = {};
+  function setRuleOptions(o) {
+    activeRules = {};
+    for (var rk in RULE_DEFAULTS) activeRules[rk] = RULE_DEFAULTS[rk];
+    if (o) for (var k2 in o) if (k2 in RULE_DEFAULTS) activeRules[k2] = !!o[k2];
+    return getRuleOptions();
+  }
+  function getRuleOptions() {
+    var out = {};
+    for (var rk in RULE_DEFAULTS) out[rk] = !!activeRules[rk];
+    return out;
+  }
+  function ruleOn(k) { return activeRules[k] !== undefined ? !!activeRules[k] : !!RULE_DEFAULTS[k]; }
+  setRuleOptions({});
+  function maxFanFor(v) { return ruleOn('cap') ? v.maxFan : 12; }
+  function minFanFor(v) {
+    if (v.id === 'jiajiang' && !ruleOn('noMinFan')) return 4;
+    return v.minFan;
+  }
+
+  /* =========================================================================
    * 0. 基础工具（与 engine.js 独立的小工具；保证本文件可单独 require）
    * ========================================================================= */
 
@@ -222,10 +256,6 @@
     var s = 0;
     for (var k = 0; k < PLAY_KINDS; k++) s += c[k] || 0;
     return s;
-  }
-
-  function suitOfKind(k) {
-    return k < PLAY_KINDS ? ((k / 9) | 0) : 3;
   }
 
   /** 这张牌在「缺门」意义上是否属于该玩家的缺门（夹江的幺鸡永远不算缺门）。 */
@@ -657,6 +687,8 @@
     var total = sum27(counts);
     if (total !== 14 - 3 * mc) return null;
     var k, m, i;
+    // v6.0 门清：有副露即不能和
+    if (ruleOn('menqing') && mc > 0) return null;
 
     // 缺门检查：手牌 + 副露都不能含缺门牌（夹江幺鸡豁免）
     var dingque = opts.dingque === undefined ? null : opts.dingque;
@@ -732,7 +764,7 @@
         if (opts.tianHu) { opName = '天胡'; opFan = 4; }
         else if (opts.diHu) { opName = '地胡'; opFan = 4; }
         else if (opts.gangFlower) { opName = '杠开'; opFan = 1; }
-        else if (opts.seaFloor) { opName = '海底捞月'; opFan = 1; }
+        else if (opts.seaFloor && ruleOn('haidi')) { opName = '海底捞月'; opFan = 1; }
         else { opName = '自摸'; opFan = 1; }
       } else {
         if (opts.qiangGang) { opName = '抢杠胡'; opFan = 1; }
@@ -742,8 +774,9 @@
       pj.push({ name: opName, fan: opFan, mult: Math.pow(2, opFan), op: true });
       var rawFanJ = 0;
       for (i = 0; i < pj.length; i++) rawFanJ += pj[i].fan;
-      if (rawFanJ < v.minFan && !opts.ignoreMinFan) return null;
-      var fanJ = rawFanJ > v.maxFan ? v.maxFan : rawFanJ;
+      if (rawFanJ < minFanFor(v) && !opts.ignoreMinFan) return null;
+      var maxFanJ = maxFanFor(v);
+      var fanJ = rawFanJ > maxFanJ ? maxFanJ : rawFanJ;
       var multJ = Math.pow(2, fanJ);
       return {
         patterns: pj, rawFan: rawFanJ, fan: fanJ,
@@ -783,8 +816,9 @@
 
     var rawFan = 0;
     for (i = 0; i < patterns.length; i++) rawFan += patterns[i].fan;
-    if (rawFan < v.minFan && !opts.ignoreMinFan) return null;
-    var fan = rawFan > v.maxFan ? v.maxFan : rawFan;
+    if (rawFan < minFanFor(v) && !opts.ignoreMinFan) return null;
+    var maxFanX = maxFanFor(v);
+    var fan = rawFan > maxFanX ? maxFanX : rawFan;
     var points = 1 << fan; // 2^fan（fan ≤ 7）
     return { patterns: patterns, rawFan: rawFan, fan: fan, points: points, rawMult: Math.pow(2, rawFan), mult: points };
   }
@@ -868,7 +902,7 @@
       });
       if (!info) continue;
       if (info.fan > fanPotential) fanPotential = info.fan;
-      if (info.rawFan >= v.minFan) {
+      if (info.rawFan >= minFanFor(v)) {
         waits.push(k);
         ukeireCount += remaining[k];
       }
@@ -934,6 +968,95 @@
     for (var i = 0; i < 9; i++) suitCount += c14[base + i];
     keep += suitCount * 0.5;
     return keep;
+  }
+
+  /* =========================================================================
+   * AI 难度 / 防守评估（只使用公开可见信息：对手手牌张数、副露、牌河、定缺、牌墙）
+   *   novice  新手：纯进攻（riskWeight 0），不考虑放铳
+   *   standard 标准：基础防守（出现副露 / 接近听牌时才考虑风险）
+   *   expert  高手：更重视安全牌，可为了避险牺牲少量进张
+   * 注意：不读取对手暗手内容，只看公开可见的张数 / 副露 / 弃牌 / 定缺。
+   * ========================================================================= */
+  var AI_LEVELS = {
+    novice: { key: 'novice', label: '新手', riskWeight: 0, hint: '纯进攻，不防守' },
+    standard: { key: 'standard', label: '标准', riskWeight: 2.2, hint: '基础防守，看副露与牌河' },
+    expert: { key: 'expert', label: '高手', riskWeight: 4.5, hint: '更重视安全牌与对手听牌' }
+  };
+  var aiDifficulty = 'standard';
+  function setAIDifficulty(level) {
+    if (AI_LEVELS[level]) aiDifficulty = level;
+    return aiDifficulty;
+  }
+  function getAIDifficulty() { return aiDifficulty; }
+  function suitOfKind(k) { return k < 9 ? 0 : (k < 18 ? 1 : (k < 27 ? 2 : -1)); }
+
+  /** 对手威胁度 0..1：副露多、手牌少、牌墙快完 → 更可能已听牌。 */
+  function opponentThreat(state, o) {
+    var pl = state.players[o];
+    if (!pl || !pl.hand || pl.hand.length === 0) return 0;
+    var v = VARIANTS[state.variant];
+    if (v && v.exitOnWin && pl.won) return 0;
+    var mc = pl.melds ? pl.melds.length : 0;
+    var hn = pl.hand.length;
+    var t = 0;
+    if (mc >= 1) t += 0.22;
+    if (mc >= 2) t += 0.30;
+    if (mc >= 3) t += 0.18;
+    if (hn <= 7) t += 0.16;
+    if (hn <= 4) t += 0.16;
+    if (state.wallCount <= 14) t += 0.12;
+    if (state.wallCount <= 6) t += 0.12;
+    return Math.min(1, t);
+  }
+
+  /** 某张牌对某位对手的「危险系数」：只基于公开可见信息。 */
+  function tileDanger(state, o, k) {
+    var pl = state.players[o];
+    if (!pl || !pl.hand || pl.hand.length === 0) return 0;
+    var v = VARIANTS[state.variant];
+    if (v && v.exitOnWin && pl.won) return 0;
+    var suit = suitOfKind(k);
+    if (suit < 0) return 0;
+    var isWild = state.variant === 'jiajiang' && k === WILD_KIND;
+    if (pl.dingque === suit && !isWild) return 0; // 对手缺这门，绝对安全
+    var discarded = pl.discards || [];
+    if (discarded.indexOf(k) >= 0) return 0.06; // 对手自己打过 → 基本安全
+    var rank = k % 9;
+    var d = (rank >= 2 && rank <= 6) ? 1.0 : (rank === 1 || rank === 7 ? 0.78 : 0.55);
+    // 同一花色对手已经打了很多 → 相对安全
+    var sameSuit = 0;
+    for (var i = 0; i < discarded.length; i++) if (suitOfKind(discarded[i]) === suit) sameSuit++;
+    d *= Math.max(0.55, 1 - sameSuit * 0.06);
+    // 对手副露集中在同一花色 → 可能清一色，该花色更危险
+    var mc = pl.melds || [];
+    if (mc.length >= 1) {
+      var bySuit = [0, 0, 0, 0], total = 0;
+      mc.forEach(function (m) {
+        (m.tiles || []).forEach(function (t) {
+          if (state.variant === 'jiajiang' && t === WILD_KIND) return;
+          var su = suitOfKind(t); if (su >= 0) { bySuit[su]++; total++; }
+        });
+      });
+      if (total > 0 && bySuit[suit] >= total * 0.7) d *= 1.25;
+    }
+    return Math.min(1.4, d);
+  }
+
+  /** 一张牌的综合放铳风险（对所有未和牌 / 仍在局对手求和）。返回 { risk, detail }。 */
+  function discardRisk(state, p, k) {
+    var total = 0, detail = [];
+    for (var o = 0; o < 4; o++) {
+      if (o === p) continue;
+      var th = opponentThreat(state, o);
+      if (th <= 0) continue;
+      var dg = tileDanger(state, o, k);
+      if (dg <= 0) continue;
+      var r = th * dg;
+      total += r;
+      if (r >= 0.08) detail.push({ player: o, risk: Math.round(r * 1000) / 1000 });
+    }
+    detail.sort(function (a, b) { return b.risk - a.risk; });
+    return { risk: Math.round(Math.min(2.5, total) * 1000) / 1000, detail: detail };
   }
 
   /** 取玩家手牌/副露等基础数据；不修改 state。 */
@@ -1005,20 +1128,32 @@
       cand.tile = d;
       cand.missingAfter = missingAfter;
       cand.tieValue = discardTieValue27(info.counts, d);
+      var riskInfo = discardRisk(state, p, d);
+      cand.risk = riskInfo.risk;
+      cand.riskDetail = riskInfo.detail;
       cands.push(cand);
     }
+    var level = AI_LEVELS[aiDifficulty] || AI_LEVELS.standard;
     function rank(a, b) {
       if (a.missingAfter !== b.missingAfter) return a.missingAfter - b.missingAfter;
       var sa = a.shanten === null ? 99 : a.shanten;
       var sb = b.shanten === null ? 99 : b.shanten;
       if (sa !== sb) return sa - sb;
+      // AI 难度：把放铳风险折成进张损失（新手 0 / 标准 2.2× / 高手 4.5×）
+      var ua = a.ukeireCount - (a.risk || 0) * level.riskWeight;
+      var ub = b.ukeireCount - (b.risk || 0) * level.riskWeight;
+      if (Math.abs(ua - ub) > 1e-9) return ub - ua;
       if (a.ukeireCount !== b.ukeireCount) return b.ukeireCount - a.ukeireCount;
       if (a.fanPotential !== b.fanPotential) return b.fanPotential - a.fanPotential;
       if (a.tieValue !== b.tieValue) return a.tieValue - b.tieValue;
       return a.tile - b.tile;
     }
     cands.sort(rank);
-    return { candidates: cands, best: cands[0], info: info };
+    var best = cands[0];
+    if (best) {
+      best.adjustedUkeire = Math.round((best.ukeireCount - (best.risk || 0) * level.riskWeight) * 100) / 100;
+    }
+    return { candidates: cands, best: best, info: info, aiLevel: aiDifficulty };
   }
 
   function emptyAnalysis(missing, dingque) {
@@ -1137,7 +1272,10 @@
         tenpai: best.tenpai,
         fanPotential: best.fanPotential,
         waits: best.waits,
-        ukeire: best.ukeire
+        ukeire: best.ukeire,
+        risk: best.risk || 0,
+        riskDetail: best.riskDetail || [],
+        aiLevel: aiDifficulty
       };
       if (info.missing > 0) out.reason = '定缺：先打缺门牌';
       return out;
@@ -1280,6 +1418,46 @@
     }
     for (p = 0; p < 4; p++) players[p].hand.sort(function (a, b) { return a - b; });
 
+    // v6.0 换三张（自动）：每家从手牌最多的花色里挑 3 张「最该打」的牌，顺时针换给下家
+    var huanInfo = null;
+    if (ruleOn('huanSanZhang')) {
+      var give = [[], [], [], []];
+      var huanSuits = [0, 0, 0, 0];
+      for (p = 0; p < 4; p++) {
+        var hcnt = countsOf(players[p].hand);
+        if (this.variant === 'jiajiang') hcnt[WILD_KIND] = 0; // 幺鸡不参与换牌
+        var bestSuit = 0, bestCnt = -1;
+        for (var hs = 0; hs < 3; hs++) {
+          var scnt = 0;
+          for (var hr = 0; hr < 9; hr++) scnt += hcnt[hs * 9 + hr] || 0;
+          if (scnt > bestCnt) { bestCnt = scnt; bestSuit = hs; }
+        }
+        huanSuits[p] = bestSuit;
+        var pool = [];
+        for (var hr2 = 0; hr2 < 9; hr2++) {
+          var hk = bestSuit * 9 + hr2;
+          if (this.variant === 'jiajiang' && hk === WILD_KIND) continue;
+          var hc2 = hcnt[hk] || 0;
+          for (var hz = 0; hz < hc2; hz++) pool.push(hk);
+        }
+        pool.sort(function (a, b) {
+          var ta = discardTieValue27(hcnt, a), tb = discardTieValue27(hcnt, b);
+          if (ta !== tb) return ta - tb;
+          return a - b;
+        });
+        for (var ht = 0; ht < 3; ht++) give[p].push(pool[ht]);
+      }
+      for (p = 0; p < 4; p++) {
+        var hFrom = (p + 3) % 4; // 上家给的 3 张
+        for (var hu = 0; hu < 3; hu++) {
+          removeOneFromHand(players[hFrom].hand, give[hFrom][hu]);
+          insertSorted(players[p].hand, give[hFrom][hu]);
+        }
+      }
+      for (p = 0; p < 4; p++) players[p].hand.sort(function (a, b) { return a - b; });
+      huanInfo = { suits: huanSuits, direction: 'clockwise', given: give.map(function (arr) { return arr.slice(); }) };
+    }
+
     this.state = {
       variant: this.variant,
       round: round,
@@ -1292,7 +1470,8 @@
       players: players,
       lastDiscard: null,
       winners: [],
-      lastWin: null
+      lastWin: null,
+      huanSanZhang: huanInfo
     };
 
     this._ended = false;
@@ -1484,7 +1663,7 @@
   insertSorted(pl.hand, tile);
   // v5.0：飞杠后，再摸到飞杠的牌 → 把赖子换回手牌（自动换回）
   var swapWild = false;
-  if (this.variant === 'jiajiang' && tile !== WILD_KIND) {
+  if (ruleOn('swapWild') && this.variant === 'jiajiang' && tile !== WILD_KIND) {
     for (var sm = 0; sm < pl.melds.length; sm++) {
       var smd = pl.melds[sm];
       if (smd.type !== 'gang' || smd.tiles.indexOf(WILD_KIND) < 0 || smd.tiles[0] !== tile) continue;
@@ -1539,6 +1718,7 @@
 /* ----------------------------- v5.0：暗杠 / 补杠 / 抢杠胡（自动执行） ----------------------------- */
 /** 当前行动者能暗杠（手牌 4 张同牌，不含赖子）或补杠（碰副露 + 手牌同牌）时自动执行。 */
 Game.prototype._autoGangS = function (p) {
+  if (!ruleOn('anGang') || ruleOn('menqing')) return null;
   var s = this.state, pl = s.players[p], c = countsOf(pl.hand);
   var k, mi;
   for (k = 0; k < PLAY_KINDS; k++) {
@@ -1591,10 +1771,12 @@ Game.prototype._doBuGangS = function (p, mi, t) {
   var s = this.state, pl = s.players[p], i, off, q;
   // 先看抢杠胡：其他仍在局的玩家能否胡这张补杠牌（×2）
   var robbers = [];
-  for (off = 1; off < 4; off++) {
-    q = (p + off) % 4;
-    if (VARIANTS[this.variant].exitOnWin && s.players[q].won) continue;
-    if (this._canRonS(q, t, { qiangGang: true })) robbers.push(q);
+  if (ruleOn('qiangGang')) {
+    for (off = 1; off < 4; off++) {
+      q = (p + off) % 4;
+      if (VARIANTS[this.variant].exitOnWin && s.players[q].won) continue;
+      if (this._canRonS(q, t, { qiangGang: true })) robbers.push(q);
+    }
   }
   if (robbers.length) {
     // 补杠被抢：杠不成立；这张牌按弃牌处理（→ 一炮多响，操作=抢杠胡×2）
@@ -1730,13 +1912,14 @@ Game.prototype._canRonS = function (q, tile, extra) {
    * （碰需手牌 2 张、杠需手牌 3 张，弃牌算 1 张；有 2 张真牌时仍优先用真牌）。
    */
   Game.prototype._canClaimS = function (q, tile, claim) {
+    if (ruleOn('menqing')) return false;
     var s = this.state;
     var pl = s.players[q];
     var c = countsOf(pl.hand);
     var need = claim === 'gang' ? 3 : 2;
     if (s.wallCount <= 0 || isMissingTileKind(tile, pl.dingque, this.variant)) return false;
     if (c[tile] >= need) return true; // 真碰 / 真杠
-    if (this.variant === 'jiajiang' && tile !== WILD_KIND) {
+    if (ruleOn('flyClaim') && this.variant === 'jiajiang' && tile !== WILD_KIND) {
       return (c[tile] || 0) + (c[WILD_KIND] || 0) >= need; // 飞碰 / 飞杠：幺鸡补足
     }
     return false;
@@ -1759,7 +1942,7 @@ Game.prototype._canRonS = function (q, tile, extra) {
    *   · 向听下降 → 值得用；
    *   · 同向听：飞碰要求进张至少 +2（已听牌时 +1），飞杠至少 +3（已听牌时 +1）才动用幺鸡；
    *   · 否则保留幺鸡的万能变化，不飞碰 / 飞杠（真碰 / 真杠不受影响）。
-   * 说明：不读对手暗手、不做防守；进张只在当前可见信息下估算。
+   * 说明：不读对手暗手；进张只在当前可见信息下估算（弃牌阶段的防守由 evaluateDiscards 的风险权重处理）。
    */
   Game.prototype._wildClaimWorthIt = function (q, tile, kind) {
     var s = this.state, pl = s.players[q];
@@ -1932,6 +2115,7 @@ Game.prototype._canRonS = function (q, tile, extra) {
       q = ctx.winCandidates[i];
       if (ctx.winAccepted[q]) accepted.push(q);
     }
+    if (!ruleOn('multiWin')) accepted = accepted.slice(0, 1);
     if (accepted.length) {
       this._finishResolveCtx();
       if (accepted.length > 1) {
@@ -1987,6 +2171,7 @@ Game.prototype._canRonS = function (q, tile, extra) {
     var s = this.state;
     var v = VARIANTS[this.variant];
     var self = this;
+    if (ruleOn('menqing')) return null;
     function scan(kind, wantFly) {
       var need = kind === 'gang' ? 3 : 2;
       for (var off = 1; off < 4; off++) {
@@ -1997,10 +2182,11 @@ Game.prototype._canRonS = function (q, tile, extra) {
         if (isMissingTileKind(tile, pl.dingque, self.variant)) continue;
         var c = countsOf(pl.hand);
         var real = Math.min(c[tile] || 0, need);
-        var can = real === need || (self.variant === 'jiajiang' && tile !== WILD_KIND && real + (c[WILD_KIND] || 0) >= need);
+        var can = real === need || (ruleOn('flyClaim') && self.variant === 'jiajiang' && tile !== WILD_KIND && real + (c[WILD_KIND] || 0) >= need);
         if (!can) continue;
         var fly = real < need;
         if (fly !== wantFly) continue;
+        if (fly && !ruleOn('flyClaim')) continue;
         // v5.6：飞碰 / 飞杠先评估局势；不值得动用幺鸡就跳过（保留幺鸡的万能变化）
         if (fly && !ignoreWorth && !self._wildClaimWorthIt(q, tile, kind)) continue;
         return { player: q, claim: kind, fly: fly };
@@ -2034,6 +2220,7 @@ Game.prototype._canRonS = function (q, tile, extra) {
     var before = countsOf(qP.hand);
     var realTake = Math.min(need, before[tile] || 0);
     var wildTake = need - realTake;
+    if (wildTake > 0 && !ruleOn('flyClaim')) throw new Error('当前规则不允许飞碰 / 飞杠');
     if (wildTake > 0 && tile === WILD_KIND) wildTake = 0; // 碰/杠幺鸡本身只用真幺鸡
     for (i = 0; i < realTake; i++) {
       if (!removeOneFromHand(qP.hand, tile)) {
@@ -2126,13 +2313,15 @@ Game.prototype._emitWinS = function (playerIdx, from, tile, selfDraw, special) {
     var wcWin = 0;
     if (this.variant === 'jiajiang') {
       var scoreBefore = this._scores[playerIdx];
-      if (scoreBefore > 0 && points > scoreBefore) {
+      if (ruleOn('freeCap') && scoreBefore > 0 && points > scoreBefore) {
         paidPoints = scoreBefore;
         scoreCap = { before: scoreBefore, from: points, to: paidPoints };
       }
-      wcWin = countWildTiles(winCounts, pl.melds);
-      if (wcWin >= 4) xiqian = 32;
-      else if (wcWin === 3) xiqian = 16;
+      if (ruleOn('chickenGift')) {
+        wcWin = countWildTiles(winCounts, pl.melds);
+        if (wcWin >= 4) xiqian = 32;
+        else if (wcWin === 3) xiqian = 16;
+      }
     }
     var deltas = [0, 0, 0, 0];
     var payers = [];
@@ -2270,11 +2459,13 @@ Game.prototype._emitWinS = function (playerIdx, from, tile, selfDraw, special) {
     var maxFanArr = [0, 0, 0, 0];
 
     // 1) 查花猪：被查对象里手里仍有缺门牌的（夹江排除幺鸡）
-    for (i = 0; i < checkSet.length; i++) {
-      var q = checkSet[i];
-      var plq = s.players[q];
-      missing[q] = countMissingTiles(plq.hand, plq.dingque, this.variant);
-      if (missing[q] > 0) isHuazhu[q] = true;
+    if (ruleOn('settleCheck')) {
+      for (i = 0; i < checkSet.length; i++) {
+        var q = checkSet[i];
+        var plq = s.players[q];
+        missing[q] = countMissingTiles(plq.hand, plq.dingque, this.variant);
+        if (missing[q] > 0) isHuazhu[q] = true;
+      }
     }
 
     // 2) 听牌判定（非花猪的被查对象）：13-3mc 手牌，有活的和牌张且番数 ≥ minFan、无缺门
@@ -2303,42 +2494,46 @@ Game.prototype._emitWinS = function (playerIdx, from, tile, selfDraw, special) {
       items.push(item);
     }
 
-    // 查花猪：每个花猪赔每个「非花猪」玩家（含已和牌者；其他花猪不付）
-    for (i = 0; i < checkSet.length; i++) {
-      q = checkSet[i];
-      if (!isHuazhu[q]) continue;
-      for (j = 0; j < 4; j++) {
-        if (j === q) continue;
-        if (isHuazhu[j]) continue;
-        addItem('huazhu', q, j, v.huazhuPoints, '花猪（仍有缺门牌）');
+    if (ruleOn('settleCheck')) {
+      // 查花猪：每个花猪赔每个「非花猪」玩家（含已和牌者；其他花猪不付）
+      for (i = 0; i < checkSet.length; i++) {
+        q = checkSet[i];
+        if (!isHuazhu[q]) continue;
+        for (j = 0; j < 4; j++) {
+          if (j === q) continue;
+          if (isHuazhu[j]) continue;
+          addItem('huazhu', q, j, v.huazhuPoints, '花猪（仍有缺门牌）');
+        }
       }
-    }
 
-    // 查大叫：非花猪的被查对象中，未听牌者赔听牌者（按听牌者最大可和番数，封顶）
-    var tenpaiList = [];
-    var notenList = [];
-    for (i = 0; i < checkSet.length; i++) {
-      q = checkSet[i];
-      if (isHuazhu[q]) continue;
-      if (tenpaiFlag[q]) tenpaiList.push(q);
-      else notenList.push(q);
-    }
-for (i = 0; i < notenList.length; i++) {
-      for (j = 0; j < tenpaiList.length; j++) {
-        var from = notenList[i];
-        var to = tenpaiList[j];
-        var capFan = maxFanArr[to] > v.dajiaoCapFan ? v.dajiaoCapFan : maxFanArr[to];
-        addItem('dajiao', from, to, 1 << capFan, '未听牌赔听牌（' + capFan + ' 番）');
+      // 查大叫：非花猪的被查对象中，未听牌者赔听牌者（按听牌者最大可和番数，封顶）
+      var tenpaiList = [];
+      var notenList = [];
+      for (i = 0; i < checkSet.length; i++) {
+        q = checkSet[i];
+        if (isHuazhu[q]) continue;
+        if (tenpaiFlag[q]) tenpaiList.push(q);
+        else notenList.push(q);
+      }
+      for (i = 0; i < notenList.length; i++) {
+        for (j = 0; j < tenpaiList.length; j++) {
+          var from = notenList[i];
+          var to = tenpaiList[j];
+          var capFan = maxFanArr[to] > v.dajiaoCapFan ? v.dajiaoCapFan : maxFanArr[to];
+          addItem('dajiao', from, to, 1 << capFan, '未听牌赔听牌（' + capFan + ' 番）');
+        }
       }
     }
 
     // v5.0 大/小相公：大相公赔满（每家封顶倍数）；小相公赔叫（每个听牌者 16 分）
-    for (i = 0; i < 4; i++) {
-      var xg = s.players[i].xianggong;
-      if (xg === 'big') {
-        for (j = 0; j < 4; j++) if (j !== i) addItem('xianggong_big', i, j, 1 << v.maxFan, '大相公赔满（封顶倍数）');
-      } else if (xg === 'small') {
-        for (j = 0; j < 4; j++) if (j !== i && tenpaiFlag[j]) addItem('xianggong_small', i, j, 16, '小相公赔叫（4 番）');
+    if (ruleOn('xianggong')) {
+      for (i = 0; i < 4; i++) {
+        var xg = s.players[i].xianggong;
+        if (xg === 'big') {
+          for (j = 0; j < 4; j++) if (j !== i) addItem('xianggong_big', i, j, 1 << maxFanFor(v), '大相公赔满（封顶倍数）');
+        } else if (xg === 'small') {
+          for (j = 0; j < 4; j++) if (j !== i && tenpaiFlag[j]) addItem('xianggong_small', i, j, 16, '小相公赔叫（4 番）');
+        }
       }
     }
 
@@ -2496,6 +2691,13 @@ for (i = 0; i < notenList.length; i++) {
     winFan: scoreWin,
     analyzeState: analyzeState,
     recommendState: recommendState,
+    evaluateDiscards: evaluateDiscards,
+    setAIDifficulty: setAIDifficulty,
+    getAIDifficulty: getAIDifficulty,
+    AI_LEVELS: AI_LEVELS,
+    setRuleOptions: setRuleOptions,
+    getRuleOptions: getRuleOptions,
+    RULE_DEFAULTS: RULE_DEFAULTS,
     Game: Game
   };
 });

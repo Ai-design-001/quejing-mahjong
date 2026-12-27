@@ -2158,6 +2158,16 @@
     }
   };
 
+  // v6.0：设置面板切换画质 / 省电：auto / high / low；重新计算像素比并重设 buffer
+  MahjongScene.prototype.setQuality = function (q) {
+    if (['auto', 'high', 'low'].indexOf(q) < 0) q = 'auto';
+    this.quality = q;
+    this.downgraded = false;
+    this._dprFallback = false;
+    this._onResize();
+    return q;
+  };
+
   /* ----------------------------- 自适应画质 ----------------------------- */
   MahjongScene.prototype._downgrade = function () {
     if (this.downgraded) return;

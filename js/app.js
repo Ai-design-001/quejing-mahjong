@@ -68,36 +68,37 @@
     },
     xuezhan: {
       key: 'xuezhan', label: '四川 · 血战到底', engine: 'sichuan', settleTitle: '血战结束',
-      sub: '108 张 · 定缺 · 无吃 · 和牌退出',
-      desc: '108 张无字牌，定缺一门；无吃，只能碰/明杠；一家和牌后退出，余下三家继续打，直到 3 家和牌或牌墙摸完。',
+      sub: '108 张 · 定缺 · 无吃 · 和牌退出 · 规则模块可开关',
+      desc: '108 张无字牌，定缺一门；无吃，只能碰/明杠；一家和牌后退出，余下三家继续打，直到 3 家和牌或牌墙摸完。 规则模块可在「规则」中开关（下一局生效）。',
       rules: '<span class="rn-h">四川 · 血战到底 · 本演示约定</span>' +
         '<b>牌</b>：108 张（万/条/筒 1–9，无字牌）；开局每人 13 张，庄家先摸。<br>' +
         '<b>定缺</b>：每人选一门为缺；手中有缺门牌时必须先打缺门牌；缺门牌不能碰/杠，和牌时不能带缺门牌。<br>' +
         '<b>动作</b>：无吃；可碰、明杠（从弃牌）。明杠时放杠者立刻付杠者 <b>2 分</b>（刮风），杠后补一张牌。<br>' +
         '<b>血战</b>：和牌者退出本局（不再摸打、付款）；继续打到 3 家和牌或牌墙摸完。<br>' +
-        '<b>番型</b>：平胡 1、碰碰胡 2、清一色 4、七对 2、龙七对 4、金钩钓 2；每根 +1、自摸 +1、杠上花 +1。' +
-        '封顶 6 番。每点 = 2^番 分（1 番 2 分、4 番 16 分、6 番 64 分）。<br>' +
+        '<b>番型</b>：平胡 1、碰碰胡 2、清一色 4、七对 2、龙七对 4、金钩钓 2；每根 +1、自摸 +1、杠上花 +1。<br>' +
+        '<b>封顶</b>：6 番封顶；每点 = 2^番 分（1 番 2 分、4 番 16 分、6 番 64 分）。<br>' +
         '<b>结算</b>：点炮由放炮者付；自摸由其余未和牌玩家各付。流局时查花猪（仍带缺门牌者赔 8 分）、查大叫（未听牌者赔听牌者，封顶 3 番 = 8 分）。'
     },
     xueliu: {
       key: 'xueliu', label: '四川 · 血流成河', engine: 'sichuan', settleTitle: '血流结束',
-      sub: '108 张 · 定缺 · 和牌继续 · 可多次和牌',
-      desc: '和血战同样的牌与番型，但和牌后不退出，继续摸打、可以反复和牌，直到牌墙摸完再结算。',
+      sub: '108 张 · 定缺 · 和牌继续 · 可多次和牌 · 规则模块可开关',
+      desc: '和血战同样的牌与番型，但和牌后不退出，继续摸打、可以反复和牌，直到牌墙摸完再结算。 规则模块可在「规则」中开关（下一局生效）。',
       rules: '<span class="rn-h">四川 · 血流成河 · 本演示约定</span>' +
         '<b>与血战的唯一区别</b>：和牌后不退出，继续摸牌打牌，同一局可以多次和牌（每次和牌都按番数结算）；牌墙摸完才结束。<br>' +
-        '<b>牌/定缺/碰杠/刮风/番型/封顶</b>同「血战到底」：108 张、定缺、无吃、明杠 +2 分、封顶 6 番、每点 = 2^番 分。<br>' +
+        '<b>牌/定缺/碰杠/刮风/番型</b>同「血战到底」：108 张、定缺、无吃、明杠 +2 分、每点 = 2^番 分。<br>' +
+        '<b>封顶</b>：6 番封顶。<br>' +
         '<b>结算</b>：每次和牌即时结算（点炮：放炮者付；自摸：其余三家各付）；牌墙摸完后再查花猪、查大叫（已和过牌的玩家不参与查大叫）。'
     },
 jiajiang: {
   key: 'jiajiang', label: '夹江 · 幺鸡麻将', engine: 'sichuan', settleTitle: '幺鸡结算',
-  sub: '108 张 · 幺鸡赖子 · 飞碰/飞杠 · 番型互斥倍数 · 不设起胡门槛',
-  desc: '108 张血战底子：4 张幺鸡作赖子，可飞碰/飞杠；番型互斥、胡牌操作 × 另加番 乘算；不设起胡门槛、7 番（128 倍）封顶；含暗杠/补杠、抢杠胡、一炮多响、飞杠换回、3/4 鸡喜钱、自由桌分数上限、大/小相公。',
+  sub: '108 张 · 幺鸡赖子 · 飞碰/飞杠 · 番型互斥倍数 · 规则模块可开关',
+  desc: '108 张血战底子：4 张幺鸡作赖子，可飞碰/飞杠；番型互斥、胡牌操作 × 另加番 乘算；不设起胡门槛、7 番（128 倍）封顶；含暗杠/补杠、抢杠胡、一炮多响、飞杠换回、3/4 鸡喜钱、自由桌分数上限、大/小相公。规则模块可在「规则」中开关（下一局生效）。',
   rules: '<span class="rn-h">夹江 · 幺鸡麻将 · 本局规则</span>' +
   '<b>牌 / 胡牌</b>：万、筒、条共 108 张；可碰、可杠，不可吃。可自摸、点炮胡牌；血战模式，有 3 家胡牌或全部牌摸完，牌局结束。<br>' +
   '<b>缺一门</b>：发牌后直接选 1 门定缺，胡牌时需要无此门花色；手牌还有定缺牌=花猪（本演示：花猪 8 分；查大叫 16 分）。<br>' +
   '<b>幺鸡 = 赖子</b>：4 张幺鸡作赖子，<b>不能打出</b>（只剩幺鸡时破例）；可用 1 张赖子与其他牌张组合，进行<b>飞碰 / 飞杠</b>（1 真+1 鸡可碰；2 真+1 鸡可杠；真碰/真杠优先，同类按顺序）。不计入缺门。<br>' +
   '<b>番型（互斥，只取一种）</b>：平胡×1、碰碰胡×2、清一色×4、七对×4、金钩钓×4、龙七对×8、清碰×8、清金钩钓×16、清七对×16、清龙七对×32。<br>' +
-  '<b>胡牌操作（取一种）</b>：点炮×1、自摸×2、杠开×2、杠炮×2、抢杠胡×2、海底捞月×2（最后一张自摸）、天胡×16（庄家起手第一张自摸）、地胡×16（闲家起手第一张自摸）。<br>' +
+  '<b>胡牌操作（取一种）</b>：点炮×1、自摸×2、杠开×2、杠炮×2、抢杠胡×2、天胡×16（庄家起手第一张自摸）、地胡×16（闲家起手第一张自摸）。<br>' +
   '<b>另加番（相乘）</b>：无鸡×2（无幺鸡牌）、根×2 每根（4 张实际同牌，含 4 张实际幺鸡）、三幺鸡×8、四幺鸡×32。<br>' +
   '<b>算分</b>：胡牌得分 = 番型倍数 × 胡牌操作 × 另加番 × 底分；单局总分 = 胡牌得分 + 杠分。本演示底分 1：<b>不设起胡门槛</b>（任何成和牌形都能胡，不再要求 4 番）、<b>7 番（128 倍）封顶</b>；直杠由点杠者出 2 倍底分（2 分）；杠后补 1 张。<br>' +
   '<b>暗杠 / 补杠 / 抢杠胡</b>：手牌 4 张同牌自动暗杠（其余未胡每家出 2 分）；碰后可补杠（其余未胡每家出 1 分，牌墙补 1 张）；补杠牌可被抢杠胡（×2）；被抢则补杠不成立，按弃牌处理。<br>' +
@@ -105,7 +106,10 @@ jiajiang: {
   '<b>飞杠换回</b>：飞杠后摸到飞杠的那张牌，自动把杠里的幺鸡换回手牌；摸到的牌留在杠上（桌面副露）。<br>' +
   '<b>3/4 鸡喜钱</b>：和牌时手中有 3 个幺鸡，其余每家 +16 喜分；4 个幺鸡每家 +32 喜分（提前和牌的也要给）。<br>' +
   '<b>自由桌</b>：单次胡牌得分不超过自己的当前分数（当前分数 >0 时生效）；单局总分 = 胡牌得分 + 杠分。<br>' +
-  '<b>大 / 小相公</b>：多牌 = 大相公赔满（每家封顶 128 分）；少牌 = 小相公赔叫（每个听牌者 16 分）。'
+  '<b>大 / 小相公</b>：多牌 = 大相公赔满（每家封顶 128 分）；少牌 = 小相公赔叫（每个听牌者 16 分）。<br>' +
+  '<b>门清（可选）</b>：开启后本局不能碰 / 杠（包括暗杠），和牌时手里必须没有副露；关闭时按普通规则可碰杠。默认关闭。<br>' +
+  '<b>换三张（可选）</b>：开启后发牌结束时，每家从手牌最多的花色里自动选 3 张，顺时针换给下家（幺鸡不参与，只换一次）。默认关闭。<br>' +
+  '<b>海底捞月（可选）</b>：牌墙最后一张牌自摸时，胡牌操作按「海底捞月 ×2」计；关闭后这张自摸按「自摸 ×2」算，不再计海底捞月。默认开启。'
 }
   };
 
@@ -137,6 +141,7 @@ jiajiang: {
   var stepping = false;
   var pendingDecision = null;     // { ev, resolve }
   var roundWins = [];             // v2.9：本局所有和牌快照（结算卡展示牌型贴图/番数）
+  var roundReview = { total: 0, best: 0, lost: 0, items: [] }; // v6.0：本局上手决策 vs AI 建议
   var curRecord = null;
   var lastCompletedRecord = null;
   var recentRecords = [];
@@ -520,9 +525,10 @@ jiajiang: {
       if (els.adviceMore) els.adviceMore.hidden = false;
       var name = MJEngine.KIND_NAMES[info.rec.discard];
       els.advice.classList.remove('waiting');
+      var recRisk = (info.rec && typeof info.rec.risk === 'number') ? info.rec.risk : 0;
       if (isSichuan(variant) && info.missing > 0) {
         els.adviceTile.textContent = '打缺 ' + name;
-        els.adviceSub.textContent = '→ 先清缺门 · 还剩 ' + info.missing + ' 张';
+        els.adviceSub.textContent = '→ 先清缺门 · 还剩 ' + info.missing + ' 张' + (recRisk > 0.08 ? ' · 放铳风险 ' + recRisk.toFixed(2) : '');
       } else {
         var a = info.ana;
         els.adviceTile.textContent = '打 ' + name;
@@ -534,6 +540,7 @@ jiajiang: {
         } else if (a.shanten > 0) {
           sub += ' · 进张 ' + (a.ukeireCount || 0) + ' 张';
         }
+        if (recRisk > 0.08) sub += ' · 放铳风险 ' + recRisk.toFixed(2);
         els.adviceSub.textContent = sub;
       }
       return;
@@ -1203,7 +1210,7 @@ if (variant === 'jiajiang' && info && info.rec) txt += ' 幺鸡可当任意牌�
     }
     // ④ AI 为什么这样打
     h += detailSec('④ AI 为什么这样打', '<div class="det-why">' + (c.whyHtml || '—') + '</div>' +
-      '<div class="det-p" style="margin-top:6px">AI 的偏好顺序：<b>向听（越小越好）→ 进张（越多越好）→ 番数潜力 → 牌感 tie-break</b>（推倒胡的牌感是确定性弃牌偏好；四川按 recommendState 的排序）。它<b>不读对手暗手、不做防守</b>；推荐与 decision.options.recommend 是同一个来源。</div>');
+      '<div class="det-p" style="margin-top:6px">AI 的偏好顺序：<b>向听（越小越好）→ 进张（越多越好）→ 番数潜力 → 牌感 tie-break</b>（推倒胡的牌感是确定性弃牌偏好；四川按 recommendState 的排序）。四川 / 夹江的 AI 还会按难度把<b>放铳风险</b>折成进张损失（新手 0 / 标准 2.2× / 高手 4.5×），只使用对手副露、牌河、定缺、手牌张数等公开信息，<b>不读对手暗手</b>；推荐与 decision.options.recommend 是同一个来源。</div>');
     // ⑤ 数据来源
     h += detailSec('⑤ 数据来源 & 复现',
         '<div class="det-p">当前牌局 state 快照 → 引擎：推倒胡 <b>MJEngine.analyzeHand / recommendDiscard / isWinningHand</b>；四川 / 夹江幺鸡 <b>MJSichuan.analyzeState / recommendState</b>。模拟用 <b>固定随机种子</b>：由 玩法 + 行动者 + 所点牌 + 轮次 + 牌墙/手牌/弃牌/副露/定缺状态 的哈希生成（种子与轮次见 ③）。所以<b>同一局面重复点这张牌，数字一致、可复现</b>；点「再模拟 N 次」会把轮次 +1，换一组随机数（向听 / 进张 不变，概率会轻微变化）。</div>');
@@ -1952,7 +1959,7 @@ if (melds && melds.length) {
     h += '<div class="shp-sec"><div class="shp-h">① 局面 <span class="shp-sub">' + windName(from) + ' 打出 ' + tileHtml(tile) + ' · 你是 ' + windName(q) + ' · 手牌 ' + pl.hand.length + ' 张' + (mc ? ' + ' + mc + ' 副露' : '') + '</span></div>' +
       '<div class="shp-p">可选：' + avail.join(' / ') + ' · 当前 <b>' + claimMetricText(before) + '</b></div></div>';
     h += '<div class="shp-sec claim-ai-box"><div class="claim-ai-k">AI 建议 · 最优解</div><div class="claim-ai-v">' + recLabel + '</div><div class="claim-ai-r">' + reason + '</div>' +
-      '<span class="claim-ai-note">AI 只看当前向听 / 进张 / 番数潜力与响应规则，不读对手暗手、不做防守；牌局瞬息万变，仅供参考。</span></div>';
+      '<span class="claim-ai-note">AI 按难度综合向听 / 进张 / 番数潜力与放铳风险（只用副露、牌河、定缺等公开信息，不读对手暗手）；牌局瞬息万变，仅供参考。</span></div>';
     h += '<div class="shp-sec"><div class="shp-h">② 各选项对比 <span class="shp-sub">亮金 = AI 推荐；点任意一行直接选择 / 执行</span></div><div class="claim-rows">' + rows + '</div></div>';
     els.shapeKicker.textContent = '碰 / 杠 / 胡 / 过 · AI 建议对比';
     els.shapeTitle.innerHTML = '这一步怎么走？ · ' + windName(q) + ' · ' + windName(from) + ' 打出 ' + tileHtml(tile);
@@ -2146,6 +2153,7 @@ if (melds && melds.length) {
       if (els.resWins) els.resWins.innerHTML = '';
     }
     els.resNext.textContent = autoNext ? '下一局即将自动开始…' : '自动连播已关闭';
+    appendReviewToResult();
     els.resultLayer.hidden = false;
   }
 
@@ -2195,6 +2203,7 @@ if (melds && melds.length) {
     detail += '<div class="res-line"><span>听牌</span><b>' + (tp.length ? tp.join('、') : '无') + '</b></div>';
     els.resDetail.innerHTML = detail;
     els.resNext.textContent = autoNext ? '下一局即将自动开始…' : '自动连播已关闭';
+    appendReviewToResult();
     els.resultLayer.hidden = false;
   }
 
@@ -2348,9 +2357,127 @@ if (melds && melds.length) {
     if (inspect.active) clearInspector();
   }
 
+  /* ----------------------------- v6.0：复盘评分 ----------------------------- */
+  function reviewTileName(k) {
+    return (window.MJEngine && MJEngine.KIND_NAMES && MJEngine.KIND_NAMES[k]) || String(k);
+  }
+  function reviewActionLabel(a) {
+    if (!a) return '过';
+    return ({ win: '胡', gang: '杠', peng: '碰', chi: '吃', pass: '过', discard: '打' })[a.claim || a.type] || String(a.claim || a.type || '');
+  }
+  // 在 finishDecision 真正应用动作之前记录：比较「你选的」与 AI 推荐，并估算进张损失。
+  function recordReviewDecision(ev, action) {
+    if (!ev || !action || ev.player !== 0) return;
+    if (ev.kind !== 'discard' && ev.kind !== 'claim') return;
+    var item = { kind: ev.kind, turn: roundReview.total + 1, best: true, loss: 0, text: '' };
+    if (ev.kind === 'discard') {
+      if (action.type !== 'discard' || action.tile == null) return;
+      var recT = null;
+      if (ev.options && ev.options.recommend && ev.options.recommend.discard != null) recT = ev.options.recommend.discard;
+      else if (ev.recommendAction && ev.recommendAction.tile != null) recT = ev.recommendAction.tile;
+      var bestT = recT, bestU = null, chosenU = null, bestRisk = 0, chosenRisk = 0;
+      try {
+        var st = game && game.state;
+        if (st && st.variant && st.variant !== 'tuidaohu' && window.MJSichuan && MJSichuan.evaluateDiscards) {
+          var evl = MJSichuan.evaluateDiscards(st, ev.player);
+          if (evl && evl.best) {
+            bestT = evl.best.tile;
+            bestU = evl.best.ukeireCount;
+            bestRisk = evl.best.risk || 0;
+            var chosen = null;
+            (evl.candidates || []).forEach(function (c) { if (c.tile === action.tile) chosen = c; });
+            if (chosen) { chosenU = chosen.ukeireCount; chosenRisk = chosen.risk || 0; }
+          }
+        }
+      } catch (e) { /* 只影响复盘统计，不影响出牌 */ }
+      var same = recT != null && action.tile === recT;
+      item.best = same;
+      item.text = '打 ' + reviewTileName(action.tile) + (same ? '（与 AI 一致）' : ' · AI 建议打 ' + (bestT != null ? reviewTileName(bestT) : '—'));
+      if (!same && bestU != null && chosenU != null && (bestU > 0 || chosenU > 0)) {
+        item.loss = Math.max(0, bestU - chosenU);
+        item.text += ' · 进张 ' + chosenU + ' / 最优 ' + bestU + (item.loss > 0 ? '（−' + item.loss + '）' : '');
+      }
+      if (!same && chosenRisk > 0.05) item.text += ' · 放铳危险度 ' + chosenRisk.toFixed(2);
+      item.risk = chosenRisk;
+    } else {
+      if (action.type !== 'claim') return;
+      var rec = ev.recommendAction || { type: 'claim', claim: 'pass' };
+      var same2 = rec.claim === action.claim;
+      if (same2 && rec.claim === 'chi') {
+        same2 = JSON.stringify((rec.tiles || []).slice().sort()) === JSON.stringify((action.tiles || []).slice().sort());
+      }
+      item.best = same2;
+      item.text = reviewActionLabel(action) + (same2 ? '（与 AI 一致）' : ' · AI 建议 ' + reviewActionLabel(rec));
+    }
+    roundReview.items.push(item);
+    roundReview.total++;
+    if (item.best) roundReview.best++; else roundReview.lost += item.loss || 0;
+  }
+
+  function reviewScoreHtml() {
+    if (!roundReview.total) return '';
+    var t = roundReview.total, b = roundReview.best, pct = Math.round((b / t) * 100);
+    var bad = roundReview.items.filter(function (it) { return !it.best; });
+    var html = '<div class="review-box"><div class="review-head"><span class="review-k">本局复盘评分</span>' +
+      '<b class="review-score">' + b + ' / ' + t + ' <small>与 AI 一致</small></b><span class="review-pct">' + pct + '%</span></div>' +
+      '<div class="review-meta">共 ' + t + ' 次决策 · 不一致 ' + bad.length + ' 次' + (roundReview.lost > 0 ? ' · 进张损失合计约 ' + roundReview.lost + ' 张' : '') + '</div>';
+    if (bad.length) {
+      html += '<div class="review-list">' + bad.slice(0, 6).map(function (it) {
+        return '<div class="review-item"><span>#' + it.turn + '</span>' + it.text + '</div>';
+      }).join('') + '</div>';
+      if (bad.length > 6) html += '<div class="review-meta">还有 ' + (bad.length - 6) + ' 次不一致…</div>';
+    } else {
+      html += '<div class="review-good">全部与 AI 建议一致，漂亮！</div>';
+    }
+    return html + '</div>';
+  }
+  function appendReviewToResult() {
+    try {
+      var html = reviewScoreHtml();
+      if (html && els.resDetail) els.resDetail.insertAdjacentHTML('beforeend', html);
+    } catch (e) {}
+  }
+
+  function copyText(text) {
+    function fallback() {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.focus(); ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        toast(ok ? '已复制到剪贴板' : '复制失败，请手动选择文字');
+        return ok;
+      } catch (e) { toast('复制失败：' + e.message); return false; }
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).then(function () { toast('已复制到剪贴板'); return true; }, fallback);
+      }
+    } catch (e) {}
+    return Promise.resolve(fallback());
+  }
+
+  function buildShareText() {
+    var st = game && game.state ? game.state : null;
+    var lines = [];
+    lines.push('雀境麻将 · ' + variantMeta(currentVariant).label + ' · ' + ((els.resTitle && els.resTitle.innerText) || '本局结果').trim());
+    if (st && st.players) {
+      lines.push('比分：' + st.players.map(function (p, i) { return windName(i) + ' ' + (p.score >= 0 ? '+' : '') + p.score; }).join(' / '));
+    }
+    if (els.resDetail) {
+      var txt = (els.resDetail.innerText || '').replace(/\n{2,}/g, '\n').trim();
+      if (txt) lines.push(txt.slice(0, 1400));
+    }
+    if (roundReview.total) lines.push('本局决策：与 AI 一致 ' + roundReview.best + '/' + roundReview.total);
+    lines.push('https://ai-design-001.github.io/quejing-mahjong/');
+    return lines.join('\n');
+  }
+
   function finishDecision(action) {
     if (!pendingDecision) return;
     var pd = pendingDecision;
+    try { recordReviewDecision(pd.ev, action); } catch (e) { console.warn('review log', e); }
     pendingDecision = null;
     hideDecisionUI();
     pd.resolve(action);
@@ -2498,6 +2625,7 @@ if (melds && melds.length) {
 
   async function beginRound(isFirst) {
     var g = ++gen;
+    syncRulesToEngine(); // v6.0：规则开关在每局开始时生效
     if (live.active) liveCleanup();
     awaitingNext = null;
     lastEvent = null;
@@ -2505,6 +2633,7 @@ if (melds && melds.length) {
     analysisCache.clear();
     tenpaiAnnounced = [false, false, false, false];
     roundWins = [];
+    roundReview = { total: 0, best: 0, lost: 0, items: [] };
     stepping = false;
     hideResult();
     cancelPendingDecision();
@@ -2545,6 +2674,7 @@ if (melds && melds.length) {
 
     updateAnalysis(game.state);
     addRoundSeparator(deal);
+    if (game.state && game.state.huanSanZhang) addFeed('info', '换三张：每家从最多的花色里选 3 张，顺时针换给下家（幺鸡不参与，自动完成）');
     if (isFirst) addFeed('info', '四家 AI 已入座 · ' + variantMeta(currentVariant).label + ' 演示开始');
     await startPromise;
     if (g !== gen) return;
@@ -3058,31 +3188,31 @@ if (melds && melds.length) {
   // 新增玩法：在 VARIANTS 加一项 + 在这里加一组模块；新增规则：在 rules 里按 <b>小节</b>：正文 写一节即可。
   var RULE_MODULES = {
     tuidaohu: [
-      { key: 't136', label: '136 张', secs: ['牌'] },
-      { key: 'tchow', label: '可吃碰杠', secs: ['动作'] },
-      { key: 'tself', label: '点炮/自摸', secs: ['和牌'] },
-      { key: 'tfan', label: '经典番型', secs: ['计番'] },
-      { key: 't13', label: '十三幺', secs: ['计番'] }
+      { key: 't136', label: '136 张', secs: ['牌'], locked: true },
+      { key: 'tchow', label: '可吃碰杠', secs: ['动作'], locked: true },
+      { key: 'tself', label: '点炮/自摸', secs: ['和牌'], locked: true },
+      { key: 'tfan', label: '经典番型', secs: ['计番'], locked: true },
+      { key: 't13', label: '十三幺', secs: ['计番'], locked: true }
     ],
     xuezhan: [
-      { key: 'x108', label: '108 张', secs: ['牌'] },
-      { key: 'xdq', label: '定缺', secs: ['定缺'] },
-      { key: 'xnochi', label: '无吃', secs: ['动作'] },
-      { key: 'xexit', label: '和牌退出', secs: ['血战'] },
-      { key: 'xcap', label: '6 番封顶', secs: ['番型'] },
+      { key: 'x108', label: '108 张', secs: ['牌'], locked: true },
+      { key: 'xdq', label: '定缺', secs: ['定缺'], locked: true },
+      { key: 'xnochi', label: '无吃', secs: ['动作'], locked: true },
+      { key: 'xexit', label: '和牌退出', secs: ['血战'], locked: true },
+      { key: 'xcap', label: '6 番封顶', secs: ['封顶'] },
       { key: 'xju', label: '查花猪/查大叫', secs: ['结算'] }
     ],
     xueliu: [
-      { key: 'l108', label: '108 张', secs: ['牌/定缺/碰杠/刮风/番型/封顶'] },
-      { key: 'ldq', label: '定缺', secs: ['牌/定缺/碰杠/刮风/番型/封顶'] },
-      { key: 'lgo', label: '和牌继续', secs: ['与血战的唯一区别'] },
-      { key: 'lmore', label: '可多次和牌', secs: ['与血战的唯一区别'] },
-      { key: 'lcap', label: '6 番封顶', secs: ['牌/定缺/碰杠/刮风/番型/封顶'] },
+      { key: 'l108', label: '108 张', secs: ['牌/定缺/碰杠/刮风/番型'], locked: true },
+      { key: 'ldq', label: '定缺', secs: ['牌/定缺/碰杠/刮风/番型'], locked: true },
+      { key: 'lgo', label: '和牌继续', secs: ['与血战的唯一区别'], locked: true },
+      { key: 'lmore', label: '可多次和牌', secs: ['与血战的唯一区别'], locked: true },
+      { key: 'lcap', label: '6 番封顶', secs: ['封顶'] },
       { key: 'lju', label: '查花猪/查大叫', secs: ['结算'] }
     ],
     jiajiang: [
-      { key: 'j108', label: '108 张', secs: ['牌 / 胡牌'] },
-      { key: 'jwild', label: '幺鸡赖子', secs: ['幺鸡 = 赖子'] },
+      { key: 'j108', label: '108 张', secs: ['牌 / 胡牌'], locked: true },
+      { key: 'jwild', label: '幺鸡赖子', secs: ['幺鸡 = 赖子'], locked: true },
       { key: 'jfly', label: '飞碰/飞杠', secs: ['飞碰 / 飞杠'] },
       { key: 'jmin', label: '不设起胡门槛', secs: ['起胡门槛'] },
       { key: 'jcap', label: '7 番（128 倍）封顶', secs: ['封顶'] },
@@ -3092,7 +3222,10 @@ if (melds && melds.length) {
       { key: 'jswap', label: '飞杠换回', secs: ['飞杠换回'] },
       { key: 'jgift', label: '3/4 鸡喜钱', secs: ['3/4 鸡喜钱'] },
       { key: 'jfree', label: '自由桌分数上限', secs: ['自由桌'] },
-      { key: 'jxg', label: '大/小相公', secs: ['大 / 小相公'] }
+      { key: 'jxg', label: '大/小相公', secs: ['大 / 小相公'] },
+      { key: 'jhaidi', label: '海底捞月', secs: ['海底捞月（可选）'] },
+      { key: 'jmenqing', label: '门清（不能碰杠）', secs: ['门清（可选）'], defaultOff: true },
+      { key: 'jhuan', label: '换三张（自动）', secs: ['换三张（可选）'], defaultOff: true }
     ]
   };
   var RULE_MOD_KEY = 'quejing-rule-modules-v1';
@@ -3100,13 +3233,41 @@ if (melds && melds.length) {
     try { return JSON.parse(localStorage.getItem(RULE_MOD_KEY) || '{}') || {}; } catch (e) { return {}; }
   })();
   function ruleModuleOn(variant, key) {
+    var mods = RULE_MODULES[variant] || [];
+    var mod = null;
+    for (var i = 0; i < mods.length; i++) if (mods[i].key === key) { mod = mods[i]; break; }
+    if (mod && mod.locked) return true; // 核心规则固定启用
     var st = ruleModulePrefs[variant];
-    return !st || st[key] !== false;
+    if (st && st[key] !== undefined) return st[key] !== false;
+    return !(mod && mod.defaultOff);
   }
   function setRuleModule(variant, key, on) {
+    var mods = RULE_MODULES[variant] || [];
+    for (var i = 0; i < mods.length; i++) if (mods[i].key === key && mods[i].locked) return;
     if (!ruleModulePrefs[variant]) ruleModulePrefs[variant] = {};
     ruleModulePrefs[variant][key] = !!on;
     try { localStorage.setItem(RULE_MOD_KEY, JSON.stringify(ruleModulePrefs)); } catch (e) {}
+  }
+  // v6.0：规则模块 → 引擎开关。只映射真正接通的模块；核心规则不需要映射。
+  var RULE_ENGINE_MAP = {
+    tuidaohu: {},
+    xuezhan: { xcap: 'cap', xju: 'settleCheck' },
+    xueliu: { lcap: 'cap', lju: 'settleCheck' },
+    jiajiang: {
+      jfly: 'flyClaim', jmin: 'noMinFan', jcap: 'cap', jgang: 'anGang', jrob: 'qiangGang',
+      jmulti: 'multiWin', jswap: 'swapWild', jgift: 'chickenGift', jfree: 'freeCap',
+      jxg: 'xianggong', jmenqing: 'menqing', jhuan: 'huanSanZhang', jhaidi: 'haidi'
+    }
+  };
+  // 每局开始时调用：把当前规则模块状态同步给四川引擎（下一局生效）。
+  function syncRulesToEngine() {
+    var out = {};
+    var map = RULE_ENGINE_MAP[currentVariant] || {};
+    Object.keys(map).forEach(function (mk) { out[map[mk]] = ruleModuleOn(currentVariant, mk); });
+    try {
+      if (window.MJSichuan && window.MJSichuan.setRuleOptions) window.MJSichuan.setRuleOptions(out);
+    } catch (e) { console.warn('规则同步失败', e); }
+    return out;
   }
   function escRuleAttr(t) {
     return String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -3205,20 +3366,22 @@ if (melds && melds.length) {
       els.ruleOptions.innerHTML = '<div class="ro-head">规则模块 <span id="ruleModuleCount"></span></div>' +
         '<div class="ro-tags">' + mods.map(function (m) {
           var on = ruleModuleOn(currentVariant, m.key);
-          return '<button type="button" role="switch" aria-checked="' + (on ? 'true' : 'false') + '" class="ro-tag' + (on ? '' : ' off') + '" data-mod="' + escRuleAttr(m.key) + '"><i></i>' + m.label + '</button>';
+          return '<button type="button" role="switch" aria-checked="' + (on ? 'true' : 'false') + '" class="ro-tag' + (on ? '' : ' off') + (m.locked ? ' locked' : '') + '"' +
+            (m.locked ? ' disabled aria-disabled="true" title="核心规则，本玩法固定启用"' : '') +
+            ' data-mod="' + escRuleAttr(m.key) + '"><i></i>' + m.label + '</button>';
         }).join('') + '</div>' +
-        '<div class="ro-note">点一下即可开 / 关：关闭后下方对应规则会收起；新增玩法 / 规则模块会出现在这一栏。</div>';
+        '<div class="ro-note">点一下即可开 / 关：关闭后下方对应规则会收起；带锁的是核心规则，本玩法固定启用。<b>规则开关在下一局开始时生效</b>。</div>';
       Array.prototype.forEach.call(els.ruleOptions.querySelectorAll('.ro-tag'), function (btn) {
         btn.addEventListener('click', function (e) {
           e.preventDefault(); e.stopPropagation();
           var key = btn.getAttribute('data-mod'), mod = null;
           mods.forEach(function (m) { if (m.key === key) mod = m; });
-          if (!mod) return;
+          if (!mod || mod.locked) return;
           var on = !ruleModuleOn(currentVariant, key);
           setRuleModule(currentVariant, key, on);
           refreshRuleModules();
           Sound.ui();
-          toast((on ? '已启用：' : '已关闭：') + mod.label + ' · 下方规则已同步');
+          toast((on ? '已启用：' : '已关闭：') + mod.label + ' · 下一局生效');
         });
       });
     }
@@ -3298,6 +3461,261 @@ if (melds && melds.length) {
   }
 
   /* ----------------------------- 事件绑定 ----------------------------- */
+  /* =========================================================================
+   * v6.0：设置 / 主题 / 新手引导 / 更新与诊断
+   * ========================================================================= */
+  var PREF_KEYS = { ai: 'quejing_ai_level', quality: 'quejing_quality', theme: 'quejing_theme' };
+  var uiPrefs = { ai: 'standard', quality: 'auto', theme: 'jade' };
+  var GUIDE_STEPS = [
+    { title: '① 先认识目标：定缺 → 打牌 → 和牌', body:
+      '<p>四川麻将用万 / 条 / 筒 108 张，<b>不能吃</b>，可以碰、杠、胡。</p>' +
+      '<p>开局先选一门<b>定缺</b>：它就是你本局不要的花色。手上有缺门牌时必须先打掉；和牌时手里不能剩缺门牌。</p>' +
+      '<p>夹江幺鸡玩法里，<b>一条是幺鸡（赖子）</b>：可以代替任意牌组成和牌，还能用来飞碰 / 飞杠，所以别乱打。</p>' +
+      '<div class="guide-tip">左上角「? / 玩法名」可以随时换玩法；右上「规则」有完整规则和计算说明。</div>' },
+    { title: '② 看懂牌局分析：向听、进张、缺张', body:
+      '<p>左下「牌局分析」是 AI 实时读牌：</p><ul>' +
+      '<li><b>向听</b>：离听牌还差几手，数字越小越接近；<b>听牌</b>表示已经可以胡。</li>' +
+      '<li><b>进张</b>：还能摸到多少张有效牌（已经扣掉桌面上看得见的牌）。</li>' +
+      '<li><b>缺张</b>：还有几张定缺牌没打完——没清完缺之前先不要想着胡。</li></ul>' +
+      '<p>「AI 建议」会告诉你这一手推荐打哪张；右下「实时解说」记录每一手发生了什么。</p>' },
+    { title: '③ 亲手打：观战 ↔ 上手', body:
+      '<p>顶部「观战」是四家 AI 自动打；切到 <b>「上手」</b>，你坐东家，轮到你时底部会出现决策条。</p>' +
+      '<p>点一张手牌可以看张数 / 概率 / AI 讲解，<b>再点一次同一张就是打出</b>；也可以直接点底部牌名按钮。</p>' +
+      '<p>不想自己选就点「让 AI 打」；想暂停看牌，按底部「暂停」或空格。</p>' +
+      '<div class="guide-tip">底部「单步 / 下一局 / 自动连播」可以控制节奏，随时调整。</div>' },
+    { title: '④ 碰 / 杠 / 胡 / 过，还有幺鸡飞牌', body:
+      '<p>别人打出一张牌，如果你能胡 / 杠 / 碰，底部会弹出选项；AI 的规则是 <b>能胡必胡 → 真杠 > 真碰 → 过</b>。</p>' +
+      '<p>夹江幺鸡的<b>飞碰 / 飞杠</b>会先用幺鸡补足，但 AI 会先看局势值不值得动用幺鸡：不划算就建议过，保留万能牌。</p>' +
+      '<p>点底部「AI 建议 · 看对比 / 为什么」可以打开逐项对比；<b>对比里的每一行都可以直接点</b>来胡 / 杠 / 碰 / 过。</p>' },
+    { title: '⑤ 和牌组合、牌型与复盘', body:
+      '<p>点「进张 · 牌型」或 AI 建议卡片，可以看完整和牌组合、番型、幺鸡拆解；手机横屏里是<b>单列全宽、上下滑动</b>查看。</p>' +
+      '<p>顶部「复盘」可以逐步看重播、导入 / 导出牌谱；「直播」是干净的牌桌 + 解说画面；「教学」会高亮推荐牌。</p>' +
+      '<p>一局结束的结算卡会给出<b>本局复盘评分</b>：你的决策与 AI 建议的一致率、每次不一致的进张损失。</p>' },
+    { title: '⑥ 设置、难度、画质与更新', body:
+      '<p>顶部「设置」里可以调：</p><ul>' +
+      '<li><b>AI 难度</b>：新手（纯进攻不防守）/ 标准（看副露与牌河）/ 高手（更重视安全牌）；</li>' +
+      '<li><b>画质 / 省电</b>：低耗模式降低渲染像素比，卡顿或省电时用；</li>' +
+      '<li><b>界面主题</b>：翡翠 / 夜蓝 / 暖檀；</li>' +
+      '<li><b>检查更新 / 清缓存重载 / 复制诊断信息</b>：iPad 主屏幕旧版本也能一键处理；</li></ul>' +
+      '<p>一局打完后点「复制战绩」可以把比分和评分分享给朋友。</p>' +
+      '<div class="guide-tip">遇到布局或加载问题：设置 →「复制诊断信息」发给开发者即可。</div>' }
+  ];
+  var guideIdx = 0;
+
+  function lsGet(k, def) { try { var v = localStorage.getItem(k); return v == null ? def : v; } catch (e) { return def; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+  function applyTheme(theme) {
+    if (['jade', 'night', 'amber'].indexOf(theme) < 0) theme = 'jade';
+    uiPrefs.theme = theme;
+    document.documentElement.setAttribute('data-theme', theme);
+    try { var mt = document.querySelector('meta[name="theme-color"]'); if (mt) mt.setAttribute('content', theme === 'night' ? '#061226' : (theme === 'amber' ? '#140d07' : '#06110d')); } catch (e) {}
+  }
+  function applyAILevel(level) {
+    if (['novice', 'standard', 'expert'].indexOf(level) < 0) level = 'standard';
+    uiPrefs.ai = level;
+    try { if (window.MJSichuan && MJSichuan.setAIDifficulty) MJSichuan.setAIDifficulty(level); } catch (e) {}
+  }
+  function applyQualityLevel(q) {
+    if (['auto', 'high', 'low'].indexOf(q) < 0) q = 'auto';
+    uiPrefs.quality = q;
+    try { if (scene && typeof scene.setQuality === 'function') scene.setQuality(q); } catch (e) {}
+  }
+
+  function refreshSettingsChips() {
+    function mark(boxId, attr, cur) {
+      var box = document.getElementById(boxId); if (!box) return;
+      Array.prototype.forEach.call(box.querySelectorAll('button[' + attr + ']'), function (b) {
+        b.classList.toggle('on', b.getAttribute(attr) === cur);
+      });
+    }
+    mark('aiLevelChips', 'data-ai', uiPrefs.ai);
+    mark('qualityChips', 'data-q', uiPrefs.quality);
+    mark('themeChips', 'data-theme', uiPrefs.theme);
+    var sv = document.getElementById('settingsVersion');
+    if (sv) {
+      var isIpad = location.pathname.indexOf('/ipad/') >= 0;
+      sv.textContent = '版本 r16 · ' + (isIpad ? 'iPad 版' : '手机/通用版') + ' · ' + (navigator.onLine ? '在线' : '离线');
+    }
+  }
+
+  async function collectDiagnostics() {
+    var lines = [];
+    var ver = (document.querySelector('.loading-ver') || {}).textContent || '未知';
+    var isIpad = location.pathname.indexOf('/ipad/') >= 0;
+    var swTxt = '未注册 / 不支持';
+    var cacheTxt = '无';
+    try {
+      if ('serviceWorker' in navigator) {
+        var reg = await navigator.serviceWorker.getRegistration();
+        if (reg && reg.active) swTxt = reg.active.scriptURL.split('/').pop() + ' · ' + reg.active.state + (reg.waiting ? ' · waiting' : '');
+        else if (reg) swTxt = '注册中 / 无 active';
+      }
+    } catch (e) { swTxt = '读取失败: ' + (e.message || e); }
+    try { if ('caches' in window) cacheTxt = (await caches.keys()).join(', ') || '无'; } catch (e) {}
+    var vv = window.visualViewport;
+    var dpr = window.devicePixelRatio || 1;
+    var glTxt = '—';
+    try { if (window.__MJ__ && window.__MJ__.scene) glTxt = window.__MJ__.scene.softwareGL ? '软件渲染' : '硬件 / 未知'; } catch (e) {}
+    lines.push('版本: ' + ver + ' · ' + (isIpad ? 'iPad 版' : '手机/通用版'));
+    lines.push('页面: ' + location.protocol + '//' + location.host + location.pathname);
+    lines.push('UA: ' + navigator.userAgent);
+    lines.push('视口: ' + window.innerWidth + '×' + window.innerHeight + ' · DPR ' + dpr + ' · visualViewport ' + (vv ? Math.round(vv.width) + '×' + Math.round(vv.height) + ' @' + (+vv.scale).toFixed(2) : '—'));
+    lines.push('显示模式: ' + (window.matchMedia && matchMedia('(display-mode: standalone)').matches ? 'standalone' : 'browser') + ' · 在线: ' + (navigator.onLine ? '是' : '否'));
+    lines.push('SW: ' + swTxt + ' · cache: ' + cacheTxt);
+    lines.push('WebGL: ' + glTxt + ' · 牌面数据: ' + ((window.MJ_TILE_DATA && window.MJ_TILE_DATA.length) || 0) + ' · 错误: ' + ((window.__MJ_ERRORS && window.__MJ_ERRORS.length) || 0));
+    try {
+      (window.__MJ_ERRORS || []).slice(-5).forEach(function (e) {
+        lines.push('· [' + e.type + '] ' + String(e.message || '').slice(0, 180) + (e.source ? ' @' + e.source + ':' + (e.line || 0) : ''));
+      });
+    } catch (e) {}
+    return lines.join('\n');
+  }
+
+  async function refreshDiagnostics() {
+    var box = document.getElementById('diagInfo');
+    if (!box) return;
+    box.textContent = '正在收集诊断信息…';
+    try { box.textContent = await collectDiagnostics(); } catch (e) { box.textContent = '收集失败：' + (e.message || e); }
+  }
+
+  function renderGuide() {
+    var stp = GUIDE_STEPS[guideIdx] || GUIDE_STEPS[0];
+    var k = document.getElementById('guideKicker'), t = document.getElementById('guideTitle'), b = document.getElementById('guideBody'), dots = document.getElementById('guideDots');
+    if (k) k.textContent = '新手引导 · ' + (guideIdx + 1) + ' / ' + GUIDE_STEPS.length;
+    if (t) t.textContent = stp.title;
+    if (b) b.innerHTML = stp.body;
+    if (dots) {
+      var h = '';
+      for (var i = 0; i < GUIDE_STEPS.length; i++) h += '<span class="guide-dot' + (i === guideIdx ? ' on' : '') + '"></span>';
+      dots.innerHTML = h;
+    }
+    var prev = document.getElementById('guidePrev'), next = document.getElementById('guideNext');
+    if (prev) prev.disabled = guideIdx === 0;
+    if (next) next.textContent = guideIdx === GUIDE_STEPS.length - 1 ? '开始体验' : '下一步';
+  }
+  function openGuide(idx) {
+    guideIdx = Math.max(0, Math.min(GUIDE_STEPS.length - 1, idx || 0));
+    var gm = document.getElementById('guideModal');
+    if (gm) gm.hidden = false;
+    renderGuide();
+    Sound.ui();
+  }
+  function closeGuide() {
+    var gm = document.getElementById('guideModal');
+    if (gm) gm.hidden = true;
+    lsSet('quejing_guide_seen', '1');
+  }
+  function maybeGuideHint() {
+    try {
+      if (lsGet('quejing_guide_seen', '')) return;
+      if (lsGet('quejing_guide_hint_shown', '')) return;
+      lsSet('quejing_guide_hint_shown', '1');
+    } catch (e) { return; }
+    setTimeout(function () { toast('第一次玩？点顶部「设置」→「新手引导」6 步上手', 4600); }, 1400);
+  }
+
+  function setupV6UI(qs) {
+    var q = qs && qs.get('quality');
+    var ai = lsGet(PREF_KEYS.ai, 'standard');
+    var th = lsGet(PREF_KEYS.theme, 'jade');
+    uiPrefs.ai = ['novice', 'standard', 'expert'].indexOf(ai) >= 0 ? ai : 'standard';
+    uiPrefs.quality = q && ['auto', 'high', 'low'].indexOf(q) >= 0 ? q : (['auto', 'high', 'low'].indexOf(lsGet(PREF_KEYS.quality, 'auto')) >= 0 ? lsGet(PREF_KEYS.quality, 'auto') : 'auto');
+    uiPrefs.theme = ['jade', 'night', 'amber'].indexOf(th) >= 0 ? th : 'jade';
+    applyTheme(uiPrefs.theme);
+    applyAILevel(uiPrefs.ai);
+    applyQualityLevel(uiPrefs.quality);
+    refreshSettingsChips();
+
+    var settingsModal = document.getElementById('settingsModal');
+    var guideModal = document.getElementById('guideModal');
+    function openSettings() {
+      closeVariantMenu();
+      if (settingsModal) settingsModal.hidden = false;
+      refreshSettingsChips();
+      refreshDiagnostics();
+      Sound.ui();
+    }
+    function closeSettings() { if (settingsModal) settingsModal.hidden = true; }
+    var sbtn = document.getElementById('settingsBtn');
+    if (sbtn) sbtn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openSettings(); });
+    var sclose = document.getElementById('settingsClose');
+    if (sclose) sclose.addEventListener('click', closeSettings);
+    if (settingsModal) settingsModal.addEventListener('click', function (e) { if (e.target === settingsModal) closeSettings(); });
+    if (guideModal) guideModal.addEventListener('click', function (e) { if (e.target === guideModal) closeGuide(); });
+
+    var aiBox = document.getElementById('aiLevelChips');
+    if (aiBox) aiBox.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button[data-ai]'); if (!b) return;
+      var lv = b.getAttribute('data-ai');
+      applyAILevel(lv); lsSet(PREF_KEYS.ai, lv); refreshSettingsChips(); Sound.ui();
+      toast('AI 难度：' + ({ novice: '新手（纯进攻，不防守）', standard: '标准（基础防守）', expert: '高手（更重视安全牌）' })[lv]);
+    });
+    var qBox = document.getElementById('qualityChips');
+    if (qBox) qBox.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button[data-q]'); if (!b) return;
+      var qv = b.getAttribute('data-q'); applyQualityLevel(qv); lsSet(PREF_KEYS.quality, qv); refreshSettingsChips(); Sound.ui();
+      toast('画质：' + ({ auto: '自动', high: '高清', low: '低耗' })[qv]);
+    });
+    var thBox = document.getElementById('themeChips');
+    if (thBox) thBox.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button[data-theme]'); if (!b) return;
+      var tv = b.getAttribute('data-theme'); applyTheme(tv); lsSet(PREF_KEYS.theme, tv); refreshSettingsChips(); Sound.ui();
+      toast('界面主题：' + ({ jade: '翡翠', night: '夜蓝', amber: '暖檀' })[tv]);
+    });
+    var guideOpen = document.getElementById('guideOpen');
+    if (guideOpen) guideOpen.addEventListener('click', function () { closeSettings(); openGuide(0); });
+    var rulesOpen2 = document.getElementById('rulesOpen2');
+    if (rulesOpen2) rulesOpen2.addEventListener('click', function () { closeSettings(); openRules(); });
+    var gclose = document.getElementById('guideClose');
+    if (gclose) gclose.addEventListener('click', closeGuide);
+    var gprev = document.getElementById('guidePrev');
+    if (gprev) gprev.addEventListener('click', function () { if (guideIdx > 0) { guideIdx--; renderGuide(); Sound.ui(); } });
+    var gnext = document.getElementById('guideNext');
+    if (gnext) gnext.addEventListener('click', function () {
+      if (guideIdx < GUIDE_STEPS.length - 1) { guideIdx++; renderGuide(); Sound.ui(); }
+      else { closeGuide(); Sound.ui(); toast('祝你手气旺旺，先开一局吧！'); }
+    });
+
+    var checkBtn = document.getElementById('checkUpdateBtn');
+    if (checkBtn) checkBtn.addEventListener('click', async function () {
+      if (!('serviceWorker' in navigator)) { toast('当前环境不支持 Service Worker（请用 https 打开）'); return; }
+      try {
+        var reg = await navigator.serviceWorker.getRegistration();
+        if (!reg) { toast('还没有注册离线更新，刷新页面后重试'); return; }
+        toast('正在检查更新…', 1200);
+        await reg.update();
+        var nw = reg.waiting || reg.installing;
+        if (nw) {
+          try { nw.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
+          toast('发现新版本，正在应用…', 2000);
+        } else {
+          toast('已是最新版本（' + ((document.querySelector('.loading-ver') || {}).textContent || 'r16') + '）', 2200);
+        }
+        setTimeout(refreshDiagnostics, 700);
+      } catch (e) { toast('检查更新失败：' + (e.message || e), 2800); }
+    });
+    var clearBtn = document.getElementById('clearCacheBtn');
+    if (clearBtn) clearBtn.addEventListener('click', async function () {
+      try {
+        if ('caches' in window) { var ks = await caches.keys(); await Promise.all(ks.map(function (k) { return caches.delete(k); })); }
+        if ('serviceWorker' in navigator) { var rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(function (r) { return r.unregister(); })); }
+      } catch (e) {}
+      toast('离线缓存已清空，正在重新加载最新版本…', 1800);
+      setTimeout(function () { location.reload(); }, 450);
+    });
+    var copyDiagBtn = document.getElementById('copyDiagBtn');
+    if (copyDiagBtn) copyDiagBtn.addEventListener('click', async function () {
+      try { copyText(await collectDiagnostics()); } catch (e) { toast('诊断信息收集失败'); }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      if (guideModal && !guideModal.hidden) { e.preventDefault(); closeGuide(); return; }
+      if (settingsModal && !settingsModal.hidden) { e.preventDefault(); closeSettings(); }
+    });
+  }
+
   function bindUI() {
     els.playBtn.addEventListener('click', function () { setPaused(!paused); Sound.ui(); });
     els.stepBtn.addEventListener('click', stepForward);
@@ -3306,7 +3724,9 @@ if (melds && melds.length) {
     els.replaySpeedRange.addEventListener('input', function () { setSpeed(+els.replaySpeedRange.value); });
 
     els.nextBtn.addEventListener('click', requestNextRound);
-    els.resNextBtn.addEventListener('click', requestNextRound);
+    if (els.resNextBtn) els.resNextBtn.addEventListener('click', requestNextRound);
+    var resShareBtnEl = document.getElementById('resShareBtn');
+    if (resShareBtnEl) resShareBtnEl.addEventListener('click', function () { Sound.ui(); copyText(buildShareText()); });
 
     els.autoChk.addEventListener('change', function () {
       autoNext = els.autoChk.checked;
@@ -3516,6 +3936,7 @@ if (melds && melds.length) {
 
     buildRows();
     bindUI();
+    setupV6UI(qs);
     if (els.shapeBody) {
       function pickClaimRow(row) {
         if (!row || !pendingDecision || pendingDecision.ev.kind !== 'claim') return false;
@@ -3655,6 +4076,7 @@ if (melds && melds.length) {
     await beginRound(true);
     if (teachOn) updateAnalysis(game.state);
     window.__MJ_READY = true;
+    maybeGuideHint();
 
     if (qr && window.MJ_REPLAY_SAMPLES && window.MJ_REPLAY_SAMPLES[qr]) {
       setTimeout(function () { loadReplaySample(qr); }, 1600);

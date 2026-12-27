@@ -14,6 +14,18 @@
       var ml = document.createElement('link'); ml.rel = 'manifest'; ml.href = 'manifest.webmanifest'; document.head.appendChild(ml);
     }
   </script>
+  <script>
+    // 诊断用：收集启动 / 运行时错误；设置 →「复制诊断信息」可导出
+    window.__MJ_ERRORS = window.__MJ_ERRORS || [];
+    function __mjLogErr(info) { try { window.__MJ_ERRORS.push(Object.assign({ t: Date.now() }, info)); if (window.__MJ_ERRORS.length > 30) window.__MJ_ERRORS.shift(); } catch (e) {} }
+    window.addEventListener('error', function (e) {
+      var tag = e.target && e.target.tagName ? (e.target.tagName + ':' + (e.target.src || e.target.href || '')).slice(0, 160) : '';
+      __mjLogErr({ type: tag ? 'resource' : 'error', message: String(e.message || tag || 'error'), source: String(e.filename || '').split('/').pop(), line: e.lineno || 0 });
+    }, true);
+    window.addEventListener('unhandledrejection', function (e) {
+      __mjLogErr({ type: 'reject', message: String((e.reason && (e.reason.message || e.reason)) || 'rejection') });
+    });
+  </script>
   <link rel="apple-touch-icon" href="icons/icon-180.png" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
   <title>雀境 · 麻将 3D 实时演示</title>
@@ -66,6 +78,7 @@
     <button type="button" id="streamBtn" class="mode-btn" title="直播模式：只保留牌桌与解说">直播</button>
     <button type="button" id="teachBtn" class="mode-btn" title="教学提示：推荐牌金边高亮 + 讲解">教学</button>
     <button type="button" id="ruleBtn" class="mode-btn" title="切换玩法 / 查看规则">规则</button>
+    <button type="button" id="settingsBtn" class="mode-btn" title="设置 / 新手引导 / 更新 / 诊断">设置</button>
   </div>
 
   <div class="variant-menu glass" id="variantMenu" hidden role="menu" aria-label="切换主要玩法"></div>
@@ -172,6 +185,7 @@
       <div class="result-detail" id="resDetail"></div>
       <div class="result-foot">
         <span id="resNext">下一局即将开始…</span>
+        <button type="button" id="resShareBtn" class="tr-btn">复制战绩</button>
         <button type="button" id="resNextBtn" class="tr-btn primary">立即下一局</button>
       </div>
     </div>
@@ -244,6 +258,81 @@
     </div>
   </div>
 
+  <div class="modal-layer" id="settingsModal" hidden>
+    <div class="modal-card glass settings-card" role="dialog" aria-label="设置与帮助">
+      <div class="modal-head">
+        <div>
+          <div class="modal-kicker">设置 · 帮助 · 更新 · 诊断</div>
+          <div class="modal-title">设置与帮助</div>
+        </div>
+        <button type="button" class="modal-x" id="settingsClose" aria-label="关闭">✕</button>
+      </div>
+      <div class="settings-body">
+        <section class="set-sec">
+          <div class="set-h"><span>AI 难度</span><small>四川 / 夹江 AI 对手与 AI 建议：新手不防守；标准看副露与牌河；高手更重视安全牌</small></div>
+          <div class="set-chips" id="aiLevelChips">
+            <button type="button" class="set-chip" data-ai="novice">新手<small>纯进攻 · 不防守</small></button>
+            <button type="button" class="set-chip" data-ai="standard">标准<small>基础防守</small></button>
+            <button type="button" class="set-chip" data-ai="expert">高手<small>积极避险</small></button>
+          </div>
+        </section>
+        <section class="set-sec">
+          <div class="set-h"><span>画质 / 省电</span><small>自动按设备；卡顿或想省电选低耗（像素比降低），想最清晰选高清</small></div>
+          <div class="set-chips" id="qualityChips">
+            <button type="button" class="set-chip" data-q="auto">自动<small>推荐</small></button>
+            <button type="button" class="set-chip" data-q="high">高清<small>原生 3x</small></button>
+            <button type="button" class="set-chip" data-q="low">低耗<small>省电 · 低像素</small></button>
+          </div>
+        </section>
+        <section class="set-sec">
+          <div class="set-h"><span>界面主题</span><small>只改变界面配色与背景氛围，不影响牌桌判定</small></div>
+          <div class="set-chips" id="themeChips">
+            <button type="button" class="set-chip" data-theme="jade">翡翠<small>默认</small></button>
+            <button type="button" class="set-chip" data-theme="night">夜蓝<small>冷色</small></button>
+            <button type="button" class="set-chip" data-theme="amber">暖檀<small>暖色</small></button>
+          </div>
+        </section>
+        <section class="set-sec">
+          <div class="set-h"><span>新手与帮助</span><small>第一次玩？6 步看懂定缺 / 向听 / 进张 / 飞鸡 / 和牌组合</small></div>
+          <div class="set-actions">
+            <button type="button" class="set-btn primary" id="guideOpen">新手引导</button>
+            <button type="button" class="set-btn" id="rulesOpen2">玩法与规则</button>
+          </div>
+        </section>
+        <section class="set-sec">
+          <div class="set-h"><span>版本与更新</span><small id="settingsVersion">版本 r16</small></div>
+          <div class="set-actions">
+            <button type="button" class="set-btn primary" id="checkUpdateBtn">检查更新</button>
+            <button type="button" class="set-btn" id="clearCacheBtn">清缓存重载</button>
+            <button type="button" class="set-btn" id="copyDiagBtn">复制诊断信息</button>
+          </div>
+          <div class="set-diag" id="diagInfo">正在收集诊断信息…</div>
+          <div class="set-note">更新后如果主屏幕图标仍是旧界面：删掉旧图标 → Safari 打开本页刷新两次（加载页显示版本 r16）→ 重新「添加到主屏幕」。</div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-layer" id="guideModal" hidden>
+    <div class="modal-card glass guide-card" role="dialog" aria-label="新手引导">
+      <div class="modal-head">
+        <div>
+          <div class="modal-kicker" id="guideKicker">新手引导 · 1 / 6</div>
+          <div class="modal-title" id="guideTitle">先看这 6 步就会玩</div>
+        </div>
+        <button type="button" class="modal-x" id="guideClose" aria-label="关闭">✕</button>
+      </div>
+      <div class="guide-body" id="guideBody"></div>
+      <div class="guide-foot">
+        <div class="guide-dots" id="guideDots"></div>
+        <div class="guide-btns">
+          <button type="button" class="tr-btn" id="guidePrev">上一步</button>
+          <button type="button" class="tr-btn primary" id="guideNext">下一步</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="streambar" id="streamBar" hidden>
     <div class="stream-brand"><span class="sb-seal">雀</span><span class="sb-name">雀境 · 麻将 3D</span></div>
     <div class="stream-comment" id="streamComment">…</div>
@@ -266,7 +355,7 @@
     <div class="loading-title">雀境</div>
     <div class="loading-text">摆桌 · 洗牌 · 入座</div>
     <div class="loading-bar"><i></i></div>
-    <div class="loading-ver">版本 r15</div>
+    <div class="loading-ver">版本 r16</div>
     <button type="button" class="loading-retry" id="loadingRetry" hidden>重新加载</button>
   </div>
 </div>
@@ -304,7 +393,7 @@
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       window.addEventListener('load', function () {
         var hadController = !!navigator.serviceWorker.controller;
-        navigator.serviceWorker.register('sw.js?r15', { updateViaCache: 'none' }).then(function (reg) {
+        navigator.serviceWorker.register('sw.js?r16', { updateViaCache: 'none' }).then(function (reg) {
           function activateWaiting(w) { if (!w) return; try { w.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {} }
           if (reg.waiting) activateWaiting(reg.waiting);
           reg.addEventListener('updatefound', function () {
