@@ -2521,3 +2521,11 @@ html[data-theme="amber"] .ambient { background:
 /* v6.0：核心规则锁定 */
 .ro-tag.locked, .ro-tag[disabled] { opacity: .55; cursor: not-allowed; }
 .ro-tag.locked:hover, .ro-tag[disabled]:hover { border-color: rgba(255, 255, 255, 0.08); }
+
+/* v7.0：封顶选择 */
+.ro-cap { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 8px; color: var(--muted-dim); flex-wrap: wrap; }
+.ro-cap-label { color: #ecd4a4; letter-spacing: 1px; }
+.ro-cap-btns { display: flex; flex-wrap: wrap; gap: 4px; }
+.ro-tag.cap { padding: 2px 7px; cursor: pointer; }
+.ro-tag.cap.on { border-color: rgba(232, 194, 127, 0.6); background: rgba(232, 194, 127, 0.16); color: #f6e7c8; box-shadow: 0 0 8px rgba(232, 194, 127, 0.12); }
+.ro-tag.cap:not(.on) { opacity: .55; }

@@ -300,14 +300,20 @@
           </div>
         </section>
         <section class="set-sec">
-          <div class="set-h"><span>版本与更新</span><small id="settingsVersion">版本 r16</small></div>
+          <div class="set-h"><span>本局操作</span><small>仅上手模式可用；认输后本局退出，不再摸打并按规则参与结算</small></div>
+          <div class="set-actions">
+            <button type="button" class="set-btn" id="surrenderBtn">认输本局</button>
+          </div>
+        </section>
+        <section class="set-sec">
+          <div class="set-h"><span>版本与更新</span><small id="settingsVersion">版本 r17</small></div>
           <div class="set-actions">
             <button type="button" class="set-btn primary" id="checkUpdateBtn">检查更新</button>
             <button type="button" class="set-btn" id="clearCacheBtn">清缓存重载</button>
             <button type="button" class="set-btn" id="copyDiagBtn">复制诊断信息</button>
           </div>
           <div class="set-diag" id="diagInfo">正在收集诊断信息…</div>
-          <div class="set-note">更新后如果主屏幕图标仍是旧界面：删掉旧图标 → Safari 打开本页刷新两次（加载页显示版本 r16）→ 重新「添加到主屏幕」。</div>
+          <div class="set-note">更新后如果主屏幕图标仍是旧界面：删掉旧图标 → Safari 打开本页刷新两次（加载页显示版本 r17）→ 重新「添加到主屏幕」。</div>
         </section>
       </div>
     </div>
@@ -355,7 +361,7 @@
     <div class="loading-title">雀境</div>
     <div class="loading-text">摆桌 · 洗牌 · 入座</div>
     <div class="loading-bar"><i></i></div>
-    <div class="loading-ver">版本 r16</div>
+    <div class="loading-ver">版本 r17</div>
     <button type="button" class="loading-retry" id="loadingRetry" hidden>重新加载</button>
   </div>
 </div>
@@ -393,7 +399,7 @@
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       window.addEventListener('load', function () {
         var hadController = !!navigator.serviceWorker.controller;
-        navigator.serviceWorker.register('sw.js?r16', { updateViaCache: 'none' }).then(function (reg) {
+        navigator.serviceWorker.register('sw.js?r17', { updateViaCache: 'none' }).then(function (reg) {
           function activateWaiting(w) { if (!w) return; try { w.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {} }
           if (reg.waiting) activateWaiting(reg.waiting);
           reg.addEventListener('updatefound', function () {
