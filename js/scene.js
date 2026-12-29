@@ -1514,7 +1514,9 @@
       var len = melds[m].tiles.length;
       for (var j = 0; j < len; j++) {
         var w = this.localToWorld(p, cursor, MELD_Z);
-        out.push({ x: w[0], y: FLAT_Y, z: w[1], q: this.quatUp[p] });
+        // 暗杠：亮 1 张、盖 3 张（其余副露全部亮出）
+        var q = (melds[m].an && j > 0) ? this.quatDown[p] : this.quatUp[p];
+        out.push({ x: w[0], y: FLAT_Y, z: w[1], q: q });
         cursor += MELD_PITCH;
       }
       cursor += MELD_GAP;
@@ -1760,31 +1762,46 @@
     return Promise.all(tasks);
   };
 
+  /**
+   * v7.1：按 state 重新同步某玩家的手牌/副露牌面与位置。
+   * 修复「自动提牌」改变软副露后，3D 场景仍保留旧牌面/旧癞子的问题。
+   */
+  MahjongScene.prototype._syncTilesFromState = function (p, state) {
+    var pl = state && state.players && state.players[p];
+    if (!pl) return;
+    var hand = this.hand[p] || [];
+    var wantHand = (pl.hand || []).slice().sort(function (a, b) { return a - b; });
+    if (hand.length === wantHand.length) {
+      hand.sort(function (a, b) { return a.userData.kind - b.userData.kind; });
+      for (var i = 0; i < hand.length; i++) this._setKind(hand[i], wantHand[i]);
+      hand.sort(function (a, b) { return a.userData.kind - b.userData.kind; });
+      var faceUp = this._handFaceUp(p);
+      for (i = 0; i < hand.length; i++) {
+        var hp = this.handPose(p, i, hand.length);
+        hand[i].position.set(hp.x, hp.y, hp.z);
+        hand[i].quaternion.copy(faceUp ? this.quatUp[p] : this.quatDown[p]);
+      }
+    }
+    var flat = [];
+    (pl.melds || []).forEach(function (m) { (m.tiles || []).forEach(function (t) { flat.push(t); }); });
+    var mm = this.meldMeshes[p] || [];
+    if (mm.length === flat.length) {
+      for (i = 0; i < mm.length; i++) this._setKind(mm[i], flat[i]);
+      var slots = this.meldSlots(p, pl.melds);
+      for (i = 0; i < mm.length && i < slots.length; i++) {
+        mm[i].position.set(slots[i].x, slots[i].y, slots[i].z);
+        mm[i].quaternion.copy(slots[i].q);
+      }
+    }
+  };
+
   MahjongScene.prototype._onDraw = function (ev, state, token) {
     var self = this;
     var p = ev.player;
     var tile = ev.replacement ? this.wallQueue.pop() : this.wallQueue.shift();
     if (!tile) return Promise.resolve();
-    this._setKind(tile, ev.swapWild ? 9 : ev.tile);
+    this._setKind(tile, ev.tile);
     this.hand[p].push(tile);
-    if (ev.swapWild) {
-      // v5.0 / v5.6：飞杠换回 —— 摸到的牌留在杠上（桌面副露），杠里的一张幺鸡回到手牌。
-      // 注意：必须定位到「被换回的那一副飞杠」里真正的幺鸡牌块（不能拿别副露里的鸡）；
-      // 2 真 + 1 鸡的飞杠换完后，state 里那张鸡已经被替换掉，所以按「该副露的牌块里有无鸡」来定位。
-      var mm = this.meldMeshes[p] || [], sp = state.players[p], target = null;
-      for (var mi = 0; mi < mm.length && mi < sp.melds.length; mi++) {
-        var md = sp.melds[mi];
-        if (!md || md.type !== 'gang' || !md.tiles || md.tiles[0] !== ev.tile) continue;
-        for (var mj = 0; mj < mm[mi].length; mj++) {
-          if (mm[mi][mj].userData.kind === 9) { target = mm[mi][mj]; break; }
-        }
-        if (target) break;
-      }
-      if (target) this._setKind(target, ev.tile);
-      var mslots = this.meldSlots(p, sp.melds), mtasks = [];
-      for (var mk = 0; mk < mm.length && mk < mslots.length; mk++) mtasks.push(this._tweenTile(mm[mk], mslots[mk], { dur: 0.4, arc: 0.35, ease: ease.outCubic }));
-      if (mtasks.length) Promise.all(mtasks);
-    }
     // 每进一张牌都按「万→条→筒→字」+ 点数自动理牌，方便查看听张
     this.hand[p].sort(function (a, b) { return a.userData.kind - b.userData.kind; });
     var n = this.hand[p].length;
@@ -1796,6 +1813,8 @@
     var shift = this._relayoutHand(p, { skip: [tile], dur: 0.26, arc: 0.03 });
     return Promise.all([fly, shift]).then(function () {
       if (token !== self._roundToken) return;
+      // 摸牌后自动提牌会改动软副露与手牌牌面：按 state 统一修正，避免旧癞子留在副露里
+      if (ev.ti || ev.swapWild) self._syncTilesFromState(p, state);
     });
   };
 
@@ -1820,6 +1839,7 @@
 
   // v5.0：自动暗杠 / 补杠（从手牌移入副露；state 已更新，按 meldSlots 重新摆放所有副露）
   MahjongScene.prototype._onGang = function (ev, state, token) {
+    var self = this;
     var p = ev.player, n = ev.gangKind === 'an' ? 4 : 1;
     var arr = this.hand[p], moved = [];
     for (var i = arr.length - 1; i >= 0 && moved.length < n; i--) {
@@ -1832,10 +1852,15 @@
       tasks.push(this._tweenTile(meshes[j], slots[j], { dur: 0.46, arc: 0.5, ease: ease.outCubic }));
     }
     tasks.push(this._relayoutHand(p, { dur: 0.26, arc: 0.03 }));
-    return Promise.all(tasks);
+    return Promise.all(tasks).then(function () {
+      if (token !== self._roundToken) return;
+      // 补杠可能触发自动提牌；暗杠按 state 重新确认亮/盖朝向
+      self._syncTilesFromState(p, state);
+    });
   };
 
   MahjongScene.prototype._onClaim = function (ev, state, token) {
+    var self = this;
     var p = ev.player, from = ev.from;
     // take the last discard of `from`
     var taken = this.discardMeshes[from].pop();
@@ -1873,7 +1898,11 @@
       tasks.push(this._tweenTile(meshes[j], slots[j], { dur: 0.46, arc: 0.52, ease: ease.outCubic }));
     }
     tasks.push(this._relayoutHand(p, { dur: 0.26, arc: 0.03 }));
-    return Promise.all(tasks);
+    return Promise.all(tasks).then(function () {
+      if (token !== self._roundToken) return;
+      // 碰/杠后自动提牌会替换副露里的牌面；按 state 重新同步
+      self._syncTilesFromState(p, state);
+    });
   };
 
   MahjongScene.prototype._onWin = function (ev, state, token) {

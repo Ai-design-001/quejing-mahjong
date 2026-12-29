@@ -26,7 +26,7 @@
     feed: $('feed'), eventCount: $('eventCount'),
     resultLayer: $('resultLayer'), resultCard: $('resultCard'), resKicker: $('resKicker'), resTitle: $('resTitle'),
     resTile: $('resTile'), resPatterns: $('resPatterns'), resFan: $('resFan'), resDeltas: $('resDeltas'),
-    resWins: $('resWins'),
+    resWins: $('resWins'), resHands: $('resHands'), resLedger: $('resLedger'),
     resDetail: $('resDetail'), resNext: $('resNext'), resNextBtn: $('resNextBtn'),
     hint: $('hint'),
     // v2
@@ -160,6 +160,7 @@ jiajiang: {
   var stepping = false;
   var pendingDecision = null;     // { ev, resolve }
   var roundWins = [];             // v2.9：本局所有和牌快照（结算卡展示牌型贴图/番数）
+  var roundFlows = [];            // v7.1：本局所有分数变动流水（和牌 / 杠钱 / 四癞子钱 / 查花猪 / 查大叫 / 退杠）
   var roundReview = { total: 0, best: 0, lost: 0, items: [] }; // v6.0：本局上手决策 vs AI 建议
   var curRecord = null;
   var lastCompletedRecord = null;
@@ -248,6 +249,39 @@ jiajiang: {
       winCount: ev.winCount || 0, deltas: ev.deltas || []
     };
   }
+  // v7.1：每一手分数的“付款方 → 赢家”说明。自摸写出几家付、哪几家、每家多少；
+  // 点炮/抢杠写出放炮者；已和/认输家不付时直接标明，避免“本手 +4”看不懂。
+  function resultPayLineHtml(w) {
+    var deltas = (w.deltas && w.deltas.length === 4) ? w.deltas : null;
+    if (!deltas) return '';
+    var payers = [];
+    for (var p = 0; p < 4; p++) {
+      if (p !== w.player && deltas[p] < 0) payers.push({ p: p, amt: -deltas[p] });
+    }
+    var gain = deltas[w.player] || 0;
+    if (!payers.length) {
+      if (gain > 0) return '<div class="win-recap-pay"><span class="pay-k">付款</span>无其他玩家付款 · 本手 <b>' + signed(gain) + '</b> 分</div>';
+      return '';
+    }
+    var each = payers[0].amt, same = true;
+    for (var i = 1; i < payers.length; i++) if (payers[i].amt !== each) same = false;
+    var names = payers.map(function (x) { return windName(x.p); }).join('、');
+    var detail;
+    if (w.selfDraw) {
+      detail = same
+        ? ('每家 <b>' + each + '</b> 分')
+        : (payers.map(function (x) { return windName(x.p) + ' <b>' + x.amt + '</b>'; }).join('、') + ' 分');
+      detail = '自摸 · <b>' + payers.length + '</b> 家付（' + names + '）· ' + detail +
+        (payers.length < 3 ? ' · 已和/认输家不付' : '');
+    } else {
+      var op = /抢杠/.test(w.operation || '') ? '抢杠' : '点炮';
+      detail = payers.length === 1
+        ? (op + ' · ' + windName(payers[0].p) + ' 付 <b>' + payers[0].amt + '</b> 分')
+        : (op + ' · ' + payers.map(function (x) { return windName(x.p) + ' <b>' + x.amt + '</b>'; }).join('、') + ' 分');
+    }
+    return '<div class="win-recap-pay"><span class="pay-k">付款</span>' + detail +
+      ' <span class="pay-total">→ 本手 <b>' + signed(gain) + '</b> 分</span></div>';
+  }
   function resultWinRecapHtml(wins, st, variant) {
     var isJ = variant === 'jiajiang';
     var html = '';
@@ -281,6 +315,7 @@ jiajiang: {
       var noteTxt = '';
       if (w.xiqian) noteTxt += '<div class="win-recap-note">3/4 鸡喜钱：其余每家 +' + w.xiqian.perPlayer + ' 分（提前和牌的也要给）</div>';
       if (w.scoreCap) noteTxt += '<div class="win-recap-note">自由桌：单次胡牌得分 ≤ 当前分数 ' + w.scoreCap.before + ' → 本手按 ' + w.scoreCap.to + ' 分/家 计（原 ' + w.points + ' 分/家）</div>';
+      var payTxt = resultPayLineHtml(w);
       html += '<div class="win-recap">' +
         '<div class="win-recap-h">' +
           '<span class="win-recap-who">' + windName(w.player) + ' ' + (w.operation || (w.selfDraw ? '自摸' : '胡牌')) + '</span>' +
@@ -289,14 +324,145 @@ jiajiang: {
         '</div>' +
         '<div class="shp-tiles win-recap-tiles">' + entries.map(mjTileHtml).join('') + '</div>' +
         '<div class="win-recap-pats">' + (pats || '<span class="pat-chip">和牌</span>') + '<span class="pat-total">' + fanTxt + '</span></div>' +
+        payTxt +
         noteTxt +
       '</div>';
     });
     return html;
   }
 
+  /* ----------------------------- v7.1：结算卡全量明细 ----------------------------- */
+  // 四家终局手牌 + 状态（已和 / 听牌 / 花猪 / 未听 / 认输）。让“未和牌：东家、南家、北家”
+  // 不再只是一行名字，能看到每家最后手里有什么、听什么、为什么被查。
+  function resultHandsHtml(st, variant, settleEv) {
+    if (!st || !st.players) return '';
+    var isJ = variant === 'jiajiang';
+    var winCounts = [0, 0, 0, 0];
+    (roundWins || []).forEach(function (w) { winCounts[w.player] = (winCounts[w.player] || 0) + 1; });
+    var html = '<div class="res-section-h"><span>四家终局手牌</span><small>已和 · 听牌 · 花猪 · 未听，一眼看清</small></div><div class="res-hands-grid">';
+    for (var p = 0; p < 4; p++) {
+      var pl = st.players[p];
+      if (!pl) continue;
+      var hand = (pl.hand || []).slice().sort(function (a, b) { return a - b; });
+      var melds = pl.melds || [];
+      var wonN = winCounts[p] || (pl.winCount || 0);
+      var status = '', stCls = '';
+      var ana = null;
+      try { if (window.MJSichuan) ana = MJSichuan.analyzeState(st, p); } catch (e) { ana = null; }
+      var need13 = 13 - 3 * melds.length;
+      if (pl.surrendered) { status = '认输'; stCls = 'lost'; }
+      else if (wonN > 0) { status = '已和' + (wonN > 1 ? ' ×' + wonN : ''); stCls = 'won'; }
+      else if (ana && ana.missing > 0) { status = '花猪 · 缺门 ' + ana.missing + ' 张'; stCls = 'bad'; }
+      else if (hand.length === need13 && ana && ana.tenpai) {
+        var waits = (ana.waits || []).map(function (k) { return MJEngine.KIND_NAMES[k]; }).join(' ');
+        status = '听牌' + (waits ? ' · 听 ' + waits : '');
+        stCls = 'tenpai';
+      } else if (hand.length === need13 && ana && ana.shanten != null) {
+        status = shantenLabel(ana.shanten); stCls = 'lost';
+      } else {
+        status = '未听牌'; stCls = 'lost';
+      }
+      var handHtml = hand.map(function (k) {
+        var wild = isJ && k === 9;
+        return mjTileHtml({ k: k, wild: wild, tag: wild ? '鸡' : '' });
+      }).join('');
+      var meldHtml = '';
+      melds.forEach(function (md) {
+        var arr = (md.tiles || []).slice().sort(function (a, b) { return a - b; });
+        meldHtml += '<div class="hand-meld"><span class="hand-meld-k">' +
+          (md.type === 'gang' ? (md.an ? '暗杠' : '杠') : '碰') + (md.fly ? '·软' : '') + '</span>' +
+          arr.map(function (k) {
+            var wild = isJ && k === 9;
+            return mjTileHtml({ k: k, wild: wild, tag: wild ? '鸡' : '' });
+          }).join('') + '</div>';
+      });
+      html += '<div class="res-hand-row ' + stCls + '">' +
+        '<div class="res-hand-who"><b>' + windName(p) + '</b><span class="res-hand-status">' + status + '</span></div>' +
+        '<div class="res-hand-tiles">' + (handHtml || '<span class="hand-empty">（无手牌）</span>') + meldHtml + '</div>' +
+      '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  // 分数对账：把本局每次和牌 / 杠钱 / 四癞子钱 / 查花猪 / 查大叫 / 退杠按玩家汇总。
+  // 与「整局总分变化」相加结果必须一致；如记录缺失（实时接入等）以“其他”兜底并保持可核对。
+  function resultLedgerHtml(totalDeltas) {
+    if (!roundFlows || !roundFlows.length) return '';
+    var cats = [
+      { key: 'win', label: '和牌' },
+      { key: 'gang', label: '杠钱' },
+      { key: 'fourWild', label: '四癞子钱' },
+      { key: 'huazhu', label: '查花猪' },
+      { key: 'dajiao', label: '查大叫' },
+      { key: 'gangRefund', label: '退杠' },
+      { key: 'xianggong_big', label: '大相公' },
+      { key: 'xianggong_small', label: '小相公' }
+    ];
+    var flowSum = [0, 0, 0, 0];
+    (roundFlows || []).forEach(function (f) {
+      if (!f || !f.deltas) return;
+      for (var i = 0; i < 4; i++) flowSum[i] += (f.deltas[i] || 0);
+    });
+    var html = '<div class="res-section-h"><span>分数构成</span><small>每一分从哪里来、到哪里去（按玩家合计）</small></div><div class="res-ledger">';
+    for (var p = 0; p < 4; p++) {
+      var parts = [];
+      for (var ci = 0; ci < cats.length; ci++) {
+        var net = 0;
+        for (var fi = 0; fi < roundFlows.length; fi++) {
+          var f = roundFlows[fi];
+          if (f.kind === cats[ci].key) net += (f.deltas[p] || 0);
+        }
+        if (net !== 0) parts.push(cats[ci].label + ' <b>' + signed(net) + '</b>');
+      }
+      var total = totalDeltas[p] || 0;
+      var resid = total - flowSum[p];
+      if (resid !== 0) parts.push('其他 <b>' + signed(resid) + '</b>');
+      var cls = total > 0 ? 'pos' : total < 0 ? 'neg' : '';
+      html += '<div class="res-ledger-row"><span class="ledger-who">' + windName(p) + '</span>' +
+        '<span class="ledger-parts">' + (parts.length ? parts.join(' · ') : '本局无分数变动') + '</span>' +
+        '<span class="ledger-total ' + cls + '">= ' + signed(total) + '</span></div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  // 记录本局所有会改变分数的流水（供结算卡“分数构成”对账）。
+  function recordRoundFlows(ev, st) {
+    if (!ev) return;
+    function pushFlow(kind, label, deltas) {
+      if (!deltas || !deltas.length) return;
+      var any = false;
+      for (var i = 0; i < deltas.length; i++) if (deltas[i]) any = true;
+      if (!any) return;
+      roundFlows.push({ kind: kind, label: label, deltas: deltas.slice() });
+    }
+    if (ev.fourWild && ev.fourWild.deltas) {
+      pushFlow('fourWild', '四癞子钱 · ' + windName(ev.fourWild.player), ev.fourWild.deltas);
+    }
+    if (ev.type === 'win') {
+      pushFlow('win', windName(ev.player) + ' ' + (ev.operation || (ev.selfDraw ? '自摸' : '点炮')) + ' 和 ' +
+        (MJEngine.KIND_NAMES[ev.tile] || '—'), ev.deltas);
+    } else if (ev.type === 'claim' && ev.claim === 'gang') {
+      pushFlow('gang', windName(ev.player) + ' 直杠 ' + (MJEngine.KIND_NAMES[ev.tile] || '—') +
+        '（' + windName(ev.from) + ' 放杠）', ev.deltas);
+    } else if (ev.type === 'gang') {
+      pushFlow('gang', windName(ev.player) + ' ' + (ev.gangKind === 'an' ? '暗杠' : '补杠') + ' ' +
+        (MJEngine.KIND_NAMES[ev.tile] || '—'), ev.deltas);
+    } else if (ev.type === 'settle') {
+      (ev.items || []).forEach(function (it) {
+        var labMap = { huazhu: '查花猪', dajiao: '查大叫', gangRefund: '流局退杠', xianggong_big: '大相公', xianggong_small: '小相公' };
+        var d = [0, 0, 0, 0];
+        d[it.from] -= it.points; d[it.to] += it.points;
+        pushFlow(it.kind, (labMap[it.kind] || it.kind) + ' · ' + windName(it.from) + ' → ' + windName(it.to), d);
+      });
+    }
+  }
+
   function showResultBefore() {
     els.resDetail.innerHTML = '';
+    if (els.resHands) els.resHands.innerHTML = '';
+    if (els.resLedger) els.resLedger.innerHTML = '';
     els.resTile.style.display = '';
     els.resFan.parentNode.style.display = '';
     if (els.resPatterns) els.resPatterns.style.display = '';
@@ -2100,6 +2266,7 @@ if (melds && melds.length) {
     lastEvent = ev;
     if (curRecord && !replay.active) curRecord.events.push({ ev: clone(ev), state: clone(st) });
     if (ev.type === 'win') recordRoundWin(ev, st);
+    recordRoundFlows(ev, st);
     if (ev.type === 'draw') {
       Sound.draw();
       if (ev.swapWild || ev.ti) toast('提牌：' + (MJEngine.KIND_NAMES[ev.tile] || '牌') + ' 补进软副露，幺鸡回到手牌');
@@ -2152,6 +2319,7 @@ if (melds && melds.length) {
   function showResult(ev, st) {
     st = st || (game && game.state) || {};
     els.resNextBtn.style.display = '';
+    if (els.toast) els.toast.classList.remove('show');
     showResultBefore();
     var roundTag = WIND[st.roundWind] + st.handNo + '局';
     if (ev.type === 'win') {
@@ -2187,6 +2355,7 @@ if (melds && melds.length) {
   function showSettle(ev, st) {
     st = st || (game && game.state) || {};
     els.resNextBtn.style.display = '';
+    if (els.toast) els.toast.classList.remove('show');
     var meta = variantMeta(stateVariant(st));
     showResultBefore();
     var roundTag = WIND[st.roundWind] + st.handNo + '局';
@@ -2212,6 +2381,11 @@ if (melds && melds.length) {
       }
       paintMjCanvases(els.resWins);
     }
+    // v7.1：四家终局手牌 + 状态（未和牌家不再只有一行名字）
+    if (els.resHands) {
+      els.resHands.innerHTML = resultHandsHtml(st, stateVariant(st), ev);
+      paintMjCanvases(els.resHands);
+    }
     // 结算卡展示「整局总分变化」（含此前各次和牌/刮风），而不仅是 settle 事件本身的收付
     var totalDeltas = [0, 0, 0, 0];
     for (var di = 0; di < 4; di++) {
@@ -2230,6 +2404,8 @@ if (melds && melds.length) {
     (ev.tenpai || []).forEach(function (t, i) { if (t) tp.push(windName(i)); });
     detail += '<div class="res-line"><span>听牌</span><b>' + (tp.length ? tp.join('、') : '无') + '</b></div>';
     els.resDetail.innerHTML = detail;
+    // v7.1：分数构成（每家按来源汇总，与上面的整局总分变化逐项对账）
+    if (els.resLedger) els.resLedger.innerHTML = resultLedgerHtml(totalDeltas);
     els.resNext.textContent = autoNext ? '下一局即将自动开始…' : '自动连播已关闭';
     appendReviewToResult();
     els.resultLayer.hidden = false;
@@ -2287,6 +2463,7 @@ if (melds && melds.length) {
     lastDeal = msg.deal;
     lastEvent = null;
     roundWins = [];
+    roundFlows = [];
     if (inspect.active) clearInspector();
     closeShapeModal();
     if (els.diceCallout) els.diceCallout.hidden = true;
@@ -2294,6 +2471,7 @@ if (melds && melds.length) {
     roundStartScores = (msg.deal.scores && msg.deal.scores.length === 4)
       ? msg.deal.scores.slice()
       : msg.state.players.map(function (p) { return p.score || 0; });
+    if (msg.deal && msg.deal.fourWild) recordRoundFlows(msg.deal, msg.state);
     scene.instant = true;
     await scene.startRound(msg.deal, msg.state, { dice: pendingDicePlan });
     scene.instant = false;
@@ -2321,6 +2499,8 @@ if (melds && melds.length) {
     live.count++;
     live.state = st;
     lastEvent = ev;
+    if (ev.type === 'win') recordRoundWin(ev, st);
+    recordRoundFlows(ev, st);
     if (ev.type === 'win' && st.variant) scene.setActiveSeat(st.turn != null ? st.turn : ev.player, false);
     logEvent(ev, st);
     var analyses = updateAnalysis(st);
@@ -2663,6 +2843,7 @@ if (melds && melds.length) {
     analysisCache.clear();
     tenpaiAnnounced = [false, false, false, false];
     roundWins = [];
+    roundFlows = [];
     roundReview = { total: 0, best: 0, lost: 0, items: [] };
     stepping = false;
     hideResult();
@@ -2691,6 +2872,7 @@ if (melds && melds.length) {
     roundStartScores = preRoundScores || ((deal.scores && deal.scores.length === 4)
       ? deal.scores.slice()
       : game.state.players.map(function (p) { return p.score || 0; }));
+    if (deal && deal.fourWild) recordRoundFlows(deal, game.state);
     curRecord = {
       version: 2, variant: currentVariant,
       deal: clone(deal), dealState: clone(game.state), dice: clone(pendingDicePlan), events: [],
@@ -2985,6 +3167,7 @@ if (melds && melds.length) {
     replay.variant = norm.variant;
     replay.index = 0;
     roundWins = [];
+    roundFlows = [];
     replay.playing = false;
     replay.sourceName = sourceName || norm.title || '牌谱';
     replay.token++;
@@ -3588,7 +3771,7 @@ if (melds && melds.length) {
     var sv = document.getElementById('settingsVersion');
     if (sv) {
       var isIpad = location.pathname.indexOf('/ipad/') >= 0;
-      sv.textContent = '版本 r17 · ' + (isIpad ? 'iPad 版' : '手机/通用版') + ' · ' + (navigator.onLine ? '在线' : '离线');
+      sv.textContent = '版本 r18 · ' + (isIpad ? 'iPad 版' : '手机/通用版') + ' · ' + (navigator.onLine ? '在线' : '离线');
     }
   }
 
@@ -3743,7 +3926,7 @@ if (melds && melds.length) {
           try { nw.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
           toast('发现新版本，正在应用…', 2000);
         } else {
-          toast('已是最新版本（' + ((document.querySelector('.loading-ver') || {}).textContent || 'r17') + '）', 2200);
+          toast('已是最新版本（' + ((document.querySelector('.loading-ver') || {}).textContent || 'r18') + '）', 2200);
         }
         setTimeout(refreshDiagnostics, 700);
       } catch (e) { toast('检查更新失败：' + (e.message || e), 2800); }
@@ -4076,6 +4259,9 @@ if (melds && melds.length) {
     window.__MJ__ = {
       get game() { return game; },
       get scene() { return scene; },
+      get roundWins() { return roundWins; },
+      get roundFlows() { return roundFlows; },
+      get autoNext() { return autoNext; },
       get replay() { return replay; },
       get replayState() { return replayState; },
       get paused() { return paused; },

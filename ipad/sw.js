@@ -1,9 +1,9 @@
-/* 雀境麻将 · PWA Service Worker v5.1-r17
+/* 雀境麻将 · PWA Service Worker v5.1-r18
    - 网络优先：在线时总是拿最新 index / JS / CSS / 贴图数据；离线时才回退缓存
    - 安装容错：单个资源失败不影响其余资源与 SW 生效
    - 自动更新：skipWaiting + clients.claim + 页面 controllerchange 自动刷新
    - 缓存隔离：手机/通用 SW 不处理 /ipad/，两套 PWA 的缓存互不删除 */
-const CACHE = 'quejing-mahjong-ipad-v5.1-r17';
+const CACHE = 'quejing-mahjong-ipad-v5.1-r18';
 const CACHE_PREFIX = 'quejing-mahjong-ipad-v5.1-';
 const IS_IPAD = true;
 const INDEX_URL = new URL('./index.html', self.registration.scope).href;
