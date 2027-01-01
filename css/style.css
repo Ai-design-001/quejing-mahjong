@@ -2625,7 +2625,7 @@ html[data-theme="amber"] .ambient { background:
 .result-deltas.two { grid-template-columns: repeat(2, 1fr); }
 
 /* =========================================================================
- * r20：按座位 AI 设置 / 观战 AI 强度面板 / 解说逐步回溯 / 底分
+ * r20/r21：按座位 AI 设置 / 观战 AI 强度（r21 移入设置）/ 解说逐步回溯 / 底分
  * ========================================================================= */
 .ai-seat-grid { display: flex; flex-direction: column; gap: 6px; }
 .ai-seat-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
@@ -2633,26 +2633,18 @@ html[data-theme="amber"] .ambient { background:
 .ai-seat-name small { font-size: 8px; color: var(--muted-dim); letter-spacing: 0; }
 .ai-seat-row .set-chip { min-width: 0; flex: 1 1 52px; align-items: center; padding: 5px 8px; font-size: 11px; border-radius: 9px; }
 
-.aiwatch {
-  position: fixed; z-index: 16; right: auto; bottom: auto;
-  display: flex; flex-direction: column; padding: 10px 11px 9px 13px; border-radius: 16px;
-  overflow: hidden;
+/* r21：观战 AI 强度四座控件移入「设置」；原牌桌悬浮面板样式已移除。 */
+.aiw-grid { display: flex; flex-direction: column; gap: 6px; }
+.aiw-grid .aiw-row { gap: 8px; font-size: 12px; }
+.aiw-grid .aiw-seat { flex: 0 0 30px; font-size: 11.5px; text-align: left; letter-spacing: .5px; }
+.aiw-grid .aiw-select { flex: 1 1 150px; max-width: 300px; height: 32px; padding: 0 8px; font-size: 12px; border-radius: 9px; }
+.aiw-grid .aiw-actual { flex: 0 0 92px; font-size: 10.5px; }
+.aiw-grid .aiw-note { margin-top: 2px; font-size: 9.5px; }
+@media (max-width: 420px) {
+  .aiw-grid .aiw-row { gap: 6px; }
+  .aiw-grid .aiw-seat { flex-basis: 26px; font-size: 11px; }
+  .aiw-grid .aiw-actual { flex-basis: 78px; font-size: 9.5px; }
 }
-.aiwatch[hidden] { display: none; }
-.aiwatch .aiwatch-head { margin-bottom: 5px; padding: 0 2px 0 3px; gap: 6px; }
-.aiwatch .ph-title { font-size: 10.5px; letter-spacing: 1.5px; gap: 5px; }
-.aiwatch .ph-tag { margin-left: auto; font-size: 8.5px; padding: 1px 7px; }
-.aiwatch-toggle {
-  flex: none; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;
-  border-radius: 8px; border: 1px solid rgba(255, 255, 255, .1); background: rgba(255, 255, 255, .04);
-  color: var(--gold-strong); cursor: pointer; font-family: inherit;
-}
-.aiwatch-toggle:hover { border-color: rgba(232, 194, 127, .35); }
-.aw-chev { display: block; transition: transform .18s ease; font-size: 11px; }
-.aiwatch.collapsed .aw-chev { transform: rotate(-90deg); }
-.aiwatch.collapsed .aiwatch-body { display: none; }
-.aiwatch.collapsed .aiwatch-head { margin-bottom: 0; }
-.aiwatch-body { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; min-height: 0; }
 .aiw-row { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--ink-soft); }
 .aiw-seat { flex: 0 0 18px; font-size: 10px; color: #ecd4a4; text-align: center; }
 .aiw-select {
@@ -2748,4 +2740,201 @@ body.feed-review .feed .feed-list { display: flex !important; }
   .huan-foot .tr-btn { height: 34px; padding: 0 12px; }
   .set-fl { min-width: 100%; }
   .set-chip.mini { padding: 5px 8px; font-size: 10.5px; }
+}
+
+/* ============================================================
+   r21：设置与帮助 UI 优化
+   - AI 难度 / AI 强度 合并为「AI 设置」，上手 + 观战两栏
+   - 画质 / 主题 合并为「画面与主题」
+   - 粘性标题 + 分区导航 + 更清晰的标题/说明层级
+   ============================================================ */
+.settings-card {
+  width: min(780px, 95vw);
+  max-height: 92dvh;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: auto;
+}
+.settings-top {
+  position: sticky; top: 0; z-index: 8;
+  padding: 22px 26px 10px;
+  border-radius: 22px 22px 0 0;
+  border-bottom: 1px solid rgba(232, 194, 127, 0.13);
+  background: linear-gradient(180deg, rgba(19, 44, 36, 0.99) 0%, rgba(16, 38, 31, 0.985) 70%, rgba(15, 35, 29, 0.96) 100%);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+.settings-top .modal-head { align-items: center; }
+.settings-top .modal-kicker { margin-bottom: 4px; font-size: 9px; letter-spacing: 2.4px; color: rgba(232, 194, 127, 0.6); }
+.settings-top .modal-title { font-size: 28px; letter-spacing: 2px; }
+.settings-top .modal-x { width: 32px; height: 32px; background: rgba(255, 255, 255, 0.045); }
+.settings-body { margin-top: 0; padding: 12px 26px 20px; gap: 10px; }
+
+.set-nav {
+  display: flex; gap: 5px; margin-top: 11px; padding: 1px 1px 2px;
+  overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none;
+}
+.set-nav::-webkit-scrollbar { display: none; }
+.set-nav-chip {
+  flex: none; height: 30px; padding: 0 12px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.09); background: rgba(255, 255, 255, 0.035);
+  color: var(--muted); font-family: inherit; font-size: 11px; letter-spacing: .4px;
+  cursor: pointer; white-space: nowrap;
+  transition: background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease;
+}
+.set-nav-chip:hover { color: var(--ink-soft); border-color: rgba(232, 194, 127, 0.38); background: rgba(232, 194, 127, 0.07); }
+.set-nav-chip.on {
+  color: #231708; font-weight: 700; border-color: transparent;
+  background: linear-gradient(180deg, #f2d69f, #d9af6a);
+  box-shadow: 0 4px 14px rgba(232, 194, 127, 0.2);
+}
+.set-nav-chip:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.set-sec {
+  padding: 14px 16px 15px;
+  border-radius: 16px;
+  border: 1px solid rgba(232, 194, 127, 0.1);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+.set-sec.set-friend {
+  border-color: rgba(232, 194, 127, 0.2);
+  background: linear-gradient(160deg, rgba(232, 194, 127, 0.065), rgba(255, 255, 255, 0.018));
+}
+.set-sec.set-action {
+  border-color: rgba(232, 143, 107, 0.16);
+  background: linear-gradient(160deg, rgba(232, 143, 107, 0.045), rgba(255, 255, 255, 0.012));
+}
+.set-sec.set-about .set-diag { margin-top: 10px; }
+.set-sec.set-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.set-sec.set-row .set-h { flex: 1 1 260px; margin-bottom: 0; }
+.set-sec.set-row .set-actions { flex: none; }
+.set-h { display: flex; flex-direction: column; align-items: flex-start; flex-wrap: nowrap; gap: 4px; margin-bottom: 11px; }
+.set-h > span {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--font-kai); font-size: 19px; line-height: 1.25; color: #f7e8ca; letter-spacing: .8px;
+}
+.set-h > span::before {
+  content: ''; flex: none; width: 3px; height: 15px; border-radius: 2px;
+  background: linear-gradient(180deg, var(--gold-strong), rgba(232, 194, 127, 0.10));
+  box-shadow: 0 0 8px rgba(232, 194, 127, 0.24);
+}
+.set-h small { font-size: 10.5px; line-height: 1.65; color: var(--muted); }
+.set-h.set-h-sub { gap: 3px; margin-bottom: 9px; }
+.set-h.set-h-sub > span { font-size: 15px; letter-spacing: .6px; gap: 6px; color: #f1dfbd; }
+.set-h.set-h-sub > span::before { width: 2px; height: 12px; opacity: .62; }
+.set-h.set-h-sub small { font-size: 9.8px; line-height: 1.6; }
+
+.ai-pair, .disp-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.ai-block, .disp-block {
+  min-width: 0; padding: 11px 12px 12px; border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  background: rgba(0, 0, 0, 0.13);
+}
+.ai-block .set-h, .disp-block .set-h { margin-bottom: 9px; }
+
+.ai-seat-grid { gap: 0; }
+.ai-seat-row { flex-wrap: nowrap; gap: 6px; padding: 5px 0; }
+.ai-seat-row + .ai-seat-row { border-top: 1px solid rgba(255, 255, 255, 0.045); }
+.ai-seat-row:first-child { padding-top: 0; }
+.ai-seat-row:last-child { padding-bottom: 1px; }
+.ai-seat-name { flex: 0 0 100px; font-size: 11.5px; white-space: nowrap; }
+.ai-seat-name small { font-size: 8.5px; }
+.ai-seat-row .set-chip {
+  min-width: 0; flex: 1 1 0; align-items: center; padding: 7px 6px;
+  font-size: 11.5px; border-radius: 10px; min-height: 32px;
+}
+
+.aiw-grid { gap: 2px; }
+.aiw-grid .aiw-row { gap: 7px; padding: 4px 0; }
+.aiw-grid .aiw-row + .aiw-row { border-top: 1px solid rgba(255, 255, 255, 0.04); }
+.aiw-grid .aiw-seat { flex-basis: 28px; font-size: 11.5px; }
+.aiw-grid .aiw-select { height: 32px; font-size: 12px; }
+.aiw-grid .aiw-actual { flex-basis: 86px; font-size: 10px; }
+.aiw-grid .aiw-note { margin-top: 4px; font-size: 9px; line-height: 1.55; }
+
+.set-chips { gap: 6px; }
+.set-chip { min-width: 88px; padding: 9px 12px; border-radius: 12px; font-size: 12px; gap: 3px; }
+.set-chip small { font-size: 9px; line-height: 1.3; }
+.set-chip.on { box-shadow: 0 4px 14px rgba(232, 194, 127, 0.22); }
+.set-chip:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.set-actions { gap: 8px; }
+.set-btn { height: 36px; padding: 0 15px; font-size: 12px; }
+.set-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.set-btn.danger { border-color: rgba(232, 143, 107, 0.32); color: #f2c2a6; background: rgba(232, 143, 107, 0.06); }
+.set-btn.danger:hover { border-color: rgba(232, 143, 107, 0.55); background: rgba(232, 143, 107, 0.11); }
+.set-diag { margin-top: 10px; }
+
+/* 好友约局：标签与选项两列对齐，选项自然宽度 */
+.set-frow {
+  display: grid; grid-template-columns: 68px minmax(0, 1fr); align-items: start;
+  gap: 4px 10px; margin-top: 0; padding: 8px 0;
+}
+.set-frow + .set-frow { border-top: 1px dashed rgba(255, 255, 255, 0.055); }
+.set-fl { min-width: 0; padding-top: 6px; font-size: 11px; line-height: 1.35; }
+.set-frow .set-chips { gap: 5px; }
+.set-frow .set-chip { flex: 0 1 auto; }
+.set-chip.mini { padding: 6px 10px; font-size: 11px; border-radius: 9px; }
+.set-chip.mini small { font-size: 8.5px; }
+#friendSec .set-note { margin-top: 9px; font-size: 9px; line-height: 1.7; }
+
+@media (min-width: 720px) {
+  .ai-pair, .disp-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+}
+
+/* 竖屏手机：设置全屏；标题与分区导航粘顶 */
+@media (orientation: portrait) and (max-width: 600px) {
+  #settingsModal { padding: 0; }
+  .settings-card {
+    width: 100vw; height: 100dvh; max-height: 100dvh; padding: 0;
+    border-radius: 0; border: none;
+  }
+  .settings-top {
+    padding: max(12px, env(safe-area-inset-top)) 14px 8px;
+    border-radius: 0;
+  }
+  .settings-top .modal-title { font-size: 23px; letter-spacing: 1.5px; }
+  .settings-top .modal-kicker { font-size: 8px; letter-spacing: 2px; margin-bottom: 2px; }
+  .settings-top .modal-x { width: 30px; height: 30px; font-size: 12px; }
+  .settings-body { padding: 9px 12px calc(16px + env(safe-area-inset-bottom)); gap: 9px; }
+  .set-nav { margin-top: 8px; gap: 5px; }
+  .set-nav-chip { height: 29px; padding: 0 10px; font-size: 10.5px; }
+  .set-sec { padding: 12px 12px 13px; border-radius: 14px; }
+  .set-h > span { font-size: 17px; }
+  .set-h small { font-size: 10px; line-height: 1.65; }
+  .set-h.set-h-sub > span { font-size: 14px; }
+  .set-h.set-h-sub small { font-size: 9.3px; }
+  .ai-block, .disp-block { padding: 10px 10px 11px; border-radius: 11px; }
+  .ai-pair, .disp-pair { gap: 9px; }
+  .set-chip { padding: 8px 9px; font-size: 11.5px; }
+  .set-chip small { font-size: 8.5px; }
+  .set-chip.mini { padding: 6px 8px; font-size: 10.5px; }
+  .set-fl { min-width: 0; padding-top: 5px; font-size: 10.5px; }
+  .set-frow { grid-template-columns: 60px minmax(0, 1fr); gap: 4px 8px; }
+  .set-btn { height: 34px; padding: 0 12px; font-size: 11.5px; }
+  .set-diag { max-height: 110px; }
+  .set-sec.set-row { display: block; }
+  .set-sec.set-row .set-h { margin-bottom: 9px; }
+}
+
+@media (orientation: landscape) and (max-height: 540px) and (max-width: 1000px) {
+  .settings-card { width: 96vw; max-height: 94dvh; padding: 0; }
+  .settings-top { padding: 11px 16px 8px; border-radius: 16px 16px 0 0; }
+  .settings-top .modal-title { font-size: 20px; }
+  .settings-top .modal-kicker { font-size: 8px; margin-bottom: 2px; }
+  .settings-top .modal-x { width: 28px; height: 28px; }
+  .settings-body { padding: 9px 16px 12px; gap: 8px; }
+  .set-nav { margin-top: 7px; }
+  .set-nav-chip { height: 27px; font-size: 10px; padding: 0 10px; }
+  .set-sec { padding: 11px 13px 12px; }
+}
+
+@media (max-width: 360px) {
+  .ai-seat-name { flex-basis: 82px; font-size: 10.5px; }
+  .ai-seat-row .set-chip { padding: 6px 4px; font-size: 10.5px; }
+  .aiw-grid .aiw-seat { flex-basis: 24px; font-size: 10.5px; }
+  .aiw-grid .aiw-actual { flex-basis: 72px; font-size: 9px; }
+  .set-frow { grid-template-columns: 52px minmax(0, 1fr); gap: 4px 6px; }
+  .set-fl { font-size: 10px; }
+  .set-nav-chip { padding: 0 8px; font-size: 10px; }
 }

@@ -165,9 +165,9 @@ jiajiang: {
   var streaming = false;
   var stepping = false;
   var pendingDecision = null;     // { ev, resolve }
-  var huanPick = null;            // r20：手动换三张选牌状态 { ev, tiles, sel }
-  var matchDone = 0;              // r20：本场已打完局数（好友约局 · 局数）
-  var awaitingNextIsMatchOver = false; // r20：当前结果卡等待的是「再来一场」（本场已打完）
+  var huanPick = null;            // r21：手动换三张选牌状态 { ev, tiles, sel }
+  var matchDone = 0;              // r21：本场已打完局数（好友约局 · 局数）
+  var awaitingNextIsMatchOver = false; // r21：当前结果卡等待的是「再来一场」（本场已打完）
   var roundWins = [];             // v2.9：本局所有和牌快照（结算卡展示牌型贴图/番数）
   var roundFlows = [];            // v7.1：本局所有分数变动流水（和牌 / 杠钱 / 四癞子钱 / 查花猪 / 查大叫 / 退杠）
   var roundReview = { total: 0, best: 0, lost: 0, items: [] }; // v6.0：本局上手决策 vs AI 建议
@@ -184,10 +184,10 @@ jiajiang: {
   var replay = { active: false, log: null, variant: 'tuidaohu', index: 0, playing: false, token: 0, sourceName: '', feedReview: null, restoreLive: false };
   var replayState = null;
   var replayLastEv = null;
-  var feedEv = null;               // r20：当前正在写入解说的“第几步”（1-based），用于点击回看
+  var feedEv = null;               // r21：当前正在写入解说的“第几步”（1-based），用于点击回看
   var live = { active: false, variant: 'tuidaohu', count: 0, ws: null, queue: Promise.resolve(), state: null };
 
-  /* ----------------------------- r20：好友约局偏好（localStorage 持久化） ----------------------------- */
+  /* ----------------------------- r21：好友约局偏好（localStorage 持久化） ----------------------------- */
   var FRIEND_KEY = 'quejing-friend-v1';
   var FRIEND_DEFAULTS = {
     matchTotal: 4,          // 本场局数：4 / 8 / 16 / 32
@@ -219,18 +219,16 @@ jiajiang: {
   }
   loadFriendPrefs();
 
-  /* ----------------------------- r20：AI 分座难度 / 观战随机 / 底分 ----------------------------- */
+  /* ----------------------------- r21/r21：AI 分座难度 / 观战随机 / 底分 ----------------------------- */
   var AI_KEYS = ['novice', 'standard', 'expert'];
   var AI_LABELS = { novice: '新手', standard: '标准', expert: '高手' };
   var AI_WATCH_LABELS = { random: '每局随机', novice: '新手', standard: '标准', expert: '高手' };
   var AI_SEAT_NAMES = ['东家', '南家', '西家', '北家'];
   var AI_SEAT_KEY = 'quejing-ai-seats-v1';
   var AI_WATCH_KEY = 'quejing-ai-watch-v1';
-  var AI_WATCH_COLLAPSE_KEY = 'quejing-aiwatch-collapsed';
   var aiSeatPrefs = ['standard', 'standard', 'standard', 'standard'];
   var aiWatchPrefs = ['random', 'random', 'random', 'random'];
   var aiActual = ['standard', 'standard', 'standard', 'standard'];
-  var aiWatchCollapsed = false;
   function randomAILevel() {
     return AI_KEYS[Math.floor(Math.random() * AI_KEYS.length)] || 'standard';
   }
@@ -240,7 +238,7 @@ jiajiang: {
     if (Array.isArray(seats)) {
       for (var i = 0; i < 4; i++) aiSeatPrefs[i] = AI_KEYS.indexOf(seats[i]) >= 0 ? seats[i] : 'standard';
     } else {
-      // r20 默认：上手四家全标准（东家默认标准）；旧的单档设置不再沿用。
+      // r21 默认：上手四家全标准（东家默认标准）；旧的单档设置不再沿用。
       aiSeatPrefs = ['standard', 'standard', 'standard', 'standard'];
     }
     try { watch = JSON.parse(lsGet(AI_WATCH_KEY, 'null')); } catch (e) {}
@@ -249,7 +247,6 @@ jiajiang: {
       aiWatchPrefs[j] = (m === 'random' || AI_KEYS.indexOf(m) >= 0) ? m : 'random';
     }
     aiActual = aiSeatPrefs.slice();
-    aiWatchCollapsed = lsGet(AI_WATCH_COLLAPSE_KEY, '0') === '1';
     uiPrefs.ai = aiSeatPrefs[0];
   }
   function saveAISeatPrefs() {
@@ -281,25 +278,6 @@ jiajiang: {
     try { if (game && game.state && playMode) updateAnalysis(game.state); } catch (e) {}
     refreshAIUI();
   }
-  function layoutAiWatchPanel() {
-    var panel = document.getElementById('aiWatchPanel');
-    var feed = document.getElementById('feedPanel');
-    if (!panel || !feed) return;
-    var show = playMode === 'watch' && !replay.active && !streaming && !live.active;
-    if (!show) { panel.hidden = true; return; }
-    var r = feed.getBoundingClientRect();
-    if (!r.width || !r.height || getComputedStyle(feed).display === 'none') { panel.hidden = true; return; }
-    panel.hidden = false;
-    var w = Math.max(240, Math.round(r.width));
-    w = Math.min(w, Math.max(220, window.innerWidth - 16));
-    var left = Math.min(Math.max(8, r.left), Math.max(8, window.innerWidth - w - 8));
-    panel.style.width = w + 'px';
-    panel.style.left = left + 'px';
-    panel.style.right = 'auto';
-    panel.style.top = 'auto';
-    panel.style.bottom = Math.round(window.innerHeight - r.top + 8) + 'px';
-    panel.style.maxHeight = Math.max(96, Math.round(r.top - 16)) + 'px';
-  }
   function refreshAIUI() {
     var box = document.getElementById('aiLevelChips');
     if (box) {
@@ -309,30 +287,21 @@ jiajiang: {
         b.setAttribute('aria-pressed', aiSeatPrefs[seat] === b.getAttribute('data-ai') ? 'true' : 'false');
       });
     }
-    var panel = document.getElementById('aiWatchPanel');
-    if (panel) {
-      panel.classList.toggle('collapsed', !!aiWatchCollapsed);
-      var body = document.getElementById('aiWatchBody');
-      if (body) body.hidden = !!aiWatchCollapsed;
-      var tgl = document.getElementById('aiWatchToggle');
-      if (tgl) {
-        tgl.setAttribute('aria-expanded', aiWatchCollapsed ? 'false' : 'true');
-        tgl.setAttribute('aria-label', aiWatchCollapsed ? '展开 AI 强度' : '收起 AI 强度');
-        tgl.title = aiWatchCollapsed ? '展开 AI 强度' : '收起 AI 强度';
-      }
+    // r21：观战 AI 强度移入设置弹窗；牌桌不再有 AI 强度面板或折叠状态。
+    var watchBox = document.getElementById('aiWatchBox');
+    if (watchBox) {
       for (var p = 0; p < 4; p++) {
-        var sel = panel.querySelector('select[data-ai-watch="' + p + '"]');
+        var sel = watchBox.querySelector('select[data-ai-watch="' + p + '"]');
         if (sel) sel.value = aiWatchPrefs[p];
-        var act = panel.querySelector('[data-ai-actual="' + p + '"]');
+        var act = watchBox.querySelector('[data-ai-actual="' + p + '"]');
         if (act) act.textContent = (aiWatchPrefs[p] === 'random' ? '本局：' : '') + AI_LABELS[aiActual[p]];
-        var row = panel.querySelector('.aiw-row[data-ai-watch-row="' + p + '"]');
+        var row = watchBox.querySelector('.aiw-row[data-ai-watch-row="' + p + '"]');
         if (row) row.classList.toggle('fixed', aiWatchPrefs[p] !== 'random');
       }
     }
-    layoutAiWatchPanel();
   }
 
-  /* ----------------------------- r20：底分（全局，四玩法统一；下一局生效） ----------------------------- */
+  /* ----------------------------- r21：底分（全局，四玩法统一；下一局生效） ----------------------------- */
   var BASE_SCORE_KEY = 'quejing_base_score';
   var ruleBaseScore = 1;
   function loadBaseScore() {
@@ -350,7 +319,7 @@ jiajiang: {
     return n;
   }
 
-  /* ----------------------------- r20：本场局数 / 再来一场 ----------------------------- */
+  /* ----------------------------- r21：本场局数 / 再来一场 ----------------------------- */
   function matchTotalNow() { return (friendPrefs && friendPrefs.matchTotal) || 4; }
   function isMatchOver() { return matchDone >= matchTotalNow(); }
   function matchProgressText() {
@@ -398,7 +367,7 @@ jiajiang: {
   function signed(n) { return n > 0 ? '+' + n : String(n); }
   function kindCount(arr, kind) { var n = 0; for (var i = 0; i < arr.length; i++) if (arr[i] === kind) n++; return n; }
 
-  /* ----------------------------- r20：2 人 / 软硬副露 / 换三张 公共小工具 ----------------------------- */
+  /* ----------------------------- r21：2 人 / 软硬副露 / 换三张 公共小工具 ----------------------------- */
   function stateIsTwoPlayers(st) { return !!(st && st.twoPlayers); }
   function activeSeatCount(st) {
     if (!st || !st.players) return 4;
@@ -517,7 +486,7 @@ jiajiang: {
   }
   // v7.1：每一手分数的“收付方 → 赢家”说明。自摸写出几家付、哪几家、每家多少；
   // 点炮/抢杠/抢胡写出放炮者；已和/认输家不付时直接标明，避免“本手 +4”看不懂。
-  // r20：标签“付款”→“收付”；“已和/认输家不付”仅在付款家数少于其他仍在局（非 inactive）家数时出现（2 人血战不误报）。
+  // r21：标签“付款”→“收付”；“已和/认输家不付”仅在付款家数少于其他仍在局（非 inactive）家数时出现（2 人血战不误报）。
   function resultPayLineHtml(w, st) {
     var deltas = (w.deltas && w.deltas.length === 4) ? w.deltas : null;
     if (!deltas) return '';
@@ -892,7 +861,7 @@ jiajiang: {
     var row = els.playerRows.querySelector('.prow[data-seat="' + p + '"]');
     if (!row) return;
     var pl = st.players[p];
-    // r20：2 人血战 inactive 座位显示「空位」并隐藏其分析
+    // r21：2 人血战 inactive 座位显示「空位」并隐藏其分析
     if (pl && pl.inactive) {
       row.classList.add('inactive');
       row.classList.remove('active', 'tenpai', 'win', 'dark');
@@ -2284,7 +2253,7 @@ if (melds && melds.length) {
     var variant = currentVariant, isSz = isSichuan(variant), opt = ev.options || {};
     var pl = st.players[q], mc = pl.melds.length, rec = ev.recommendAction || { type: 'claim', claim: 'pass' };
     var handTileCount = 0; pl.hand.forEach(function (k) { if (k === tile) handTileCount++; });
-    // r20：提牌抢胡窗口 + 软/硬副露标签（优先用引擎 options.gangFly / pengFly）
+    // r21：提牌抢胡窗口 + 软/硬副露标签（优先用引擎 options.gangFly / pengFly）
     var tiRob = !!(ev.tiRob || opt.tiRob);
     var flyGang = opt.gangFly != null ? !!opt.gangFly : (isSz && variant === 'jiajiang' && handTileCount < 3);
     var flyPeng = opt.pengFly != null ? !!opt.pengFly : (isSz && variant === 'jiajiang' && handTileCount < 2);
@@ -2507,7 +2476,7 @@ if (melds && melds.length) {
     ft.innerHTML = html;
     div.appendChild(ft);
     els.feed.appendChild(div);
-    // r20：点击解说可回溯，保留更长历史（原 90）；300 行足以覆盖绝大多数整局，开销仍很小。
+    // r21：点击解说可回溯，保留更长历史（原 90）；300 行足以覆盖绝大多数整局，开销仍很小。
     while (els.feed.children.length > 300) els.feed.removeChild(els.feed.firstChild);
     els.feed.scrollTop = els.feed.scrollHeight;
     feedCount++;
@@ -3135,7 +3104,7 @@ if (melds && melds.length) {
     } else if (ev.kind === 'claim') {
       var rec = ev.recommendAction || { type: 'claim', claim: 'pass' };
       var recTag = '<span class="dec-rec">AI 建议</span>';
-      // r20：提牌抢胡窗口 —— 只显示「胡」「过」，文案“提牌 · 可抢胡”
+      // r21：提牌抢胡窗口 —— 只显示「胡」「过」，文案“提牌 · 可抢胡”
       var tiRob = !!(ev.tiRob || opt.tiRob);
       if (tiRob) {
         els.decKicker.textContent = '提牌 · 可抢胡 · ' + windName(ev.player);
@@ -3152,7 +3121,7 @@ if (melds && melds.length) {
       els.decText.innerHTML = whoHtml(ev.from) + ' 打出 ' + tileHtml(ev.tile) + ' · 要怎么做？';
       var forcedWin = !!(opt.canWin && opt.canPass === false);
       if (forcedWin) els.decText.innerHTML = whoHtml(ev.from) + ' 打出 ' + tileHtml(ev.tile) + ' · <b>能胡必胡，只能和牌</b>';
-      // r20：软碰 / 软杠 / 硬碰 / 硬杠（引擎 options.pengFly / gangFly；缺省按手牌真牌数回退）
+      // r21：软碰 / 软杠 / 硬碰 / 硬杠（引擎 options.pengFly / gangFly；缺省按手牌真牌数回退）
       var isJ = currentVariant === 'jiajiang';
       var handC = (game.state.players[ev.player] && game.state.players[ev.player].hand) || [];
       var realCnt = kindCount(handC, ev.tile);
@@ -3205,7 +3174,7 @@ if (melds && melds.length) {
     scene.disableHandPick();
   }
 
-  /* ----------------------------- r20：手动换三张弹窗 ----------------------------- */
+  /* ----------------------------- r21：手动换三张弹窗 ----------------------------- */
   function huanCurrentInfo(ev) {
     var opt = (ev && ev.options) || {};
     var st = (game && game.state) || {};
@@ -3396,15 +3365,14 @@ if (melds && melds.length) {
     var frb = document.getElementById('feedReviewBar'); if (frb) frb.hidden = true;
     if (scene) scene.clearHintTile();
     setPaused(false);
-    layoutAiWatchPanel();
   }
 
   async function beginRound(isFirst) {
     var g = ++gen;
     var roundRules = syncRulesToEngine(); // v6.0：规则开关在每局开始时生效
     if (game && game.setBaseScore) { try { game.setBaseScore(roundRules.baseScore || ruleBaseScore || 1); } catch (e) {} }
-    applyRoundAILevels(); // r20：上手用固定座位档位；观战随机座位每局重抽
-    updateMatchUI();     // r20：本场进度 / 再来一场按钮状态
+    applyRoundAILevels(); // r21：上手用固定座位档位；观战随机座位每局重抽
+    updateMatchUI();     // r21：本场进度 / 再来一场按钮状态
     if (live.active) liveCleanup();
     awaitingNext = null;
     awaitingNextIsMatchOver = false;
@@ -3603,7 +3571,7 @@ if (melds && melds.length) {
       recentRecords = recentRecords.slice(0, 4);
     }
     stepping = false;
-    // r20：本场已打局数 +1；达到目标后停止自动连播，按钮变「再来一场」
+    // r21：本场已打局数 +1；达到目标后停止自动连播，按钮变「再来一场」
     matchDone++;
     updateMatchUI();
     return armNextRound(g, isMatchOver());
@@ -3828,7 +3796,6 @@ if (melds && melds.length) {
     var frb = document.getElementById('feedReviewBar'); if (frb) frb.hidden = true;
     document.body.classList.remove('awaiting');
     els.replaybar.hidden = false;
-    layoutAiWatchPanel();
     hideResult();
     hideDecisionUI();
     if (inspect.active) clearInspector();
@@ -3851,7 +3818,7 @@ if (melds && melds.length) {
     if (startNewRound) beginRound(false);
   }
 
-  /* ----------------------------- r20：实时解说点击回溯（只读） ----------------------------- */
+  /* ----------------------------- r21：实时解说点击回溯（只读） ----------------------------- */
   async function enterFeedReview(index) {
     if (live.active) { toast('实时接入模式暂不支持解说回溯'); return; }
     if (replay.active) {
@@ -3892,7 +3859,6 @@ if (melds && melds.length) {
     if (els.diceCallout) els.diceCallout.hidden = true;
     if (scene) scene.disableTileInspect();
     applyFeedCollapsed(false);
-    layoutAiWatchPanel();
     try {
       await replayRebuild(target);
       if (!replay.active || !replay.feedReview) return;
@@ -4257,7 +4223,7 @@ if (melds && melds.length) {
       baseScore: ruleBaseScore,
       fourWild: true, swapWild: true, qiangGang: true, anGang: true, multiWin: true,
       haidi: true, goldHook: true, flyClaim: true, settleCheck: true, huanSanZhang: true,
-      // r20：好友约局 → 引擎开关（规则类下一局生效）
+      // r21：好友约局 → 引擎开关（规则类下一局生效）
       twoPlayers: currentVariant === 'xuezhan' && !!fp.twoPlayers,
       gangMoney: !!fp.gangMoney,
       selfDrawAddBase: !!fp.selfDrawAddBase,
@@ -4465,7 +4431,7 @@ if (melds && melds.length) {
     if (key === currentVariant) { updateVariantUI(); return; }
     currentVariant = key;
     updateVariantUI();
-    matchDone = 0;              // r20：切换玩法 = 开新一场（本场计数归零）
+    matchDone = 0;              // r21：切换玩法 = 开新一场（本场计数归零）
     awaitingNextIsMatchOver = false;
     updateMatchUI();
     gen++;
@@ -4518,7 +4484,7 @@ if (melds && melds.length) {
       '<p>一局结束的结算卡会给出<b>本局复盘评分</b>：你的决策与 AI 建议的一致率、每次不一致的进张损失。</p>' },
     { title: '⑥ 设置、难度、画质与更新', body:
       '<p>顶部「设置」里可以调：</p><ul>' +
-      '<li><b>AI 难度</b>：按座位设置，东/南/西/北各自可选 新手 / 标准 / 高手；上手时东家（AI 建议）默认标准，其余默认标准；观战时每局默认随机，可在实时解说上方的「AI 强度」面板逐座调整（也可折叠）；选强度即同时切换该座行牌与 AI 分析深度；</li>' +
+      '<li><b>AI 设置</b>：设置里分「AI 难度 · 上手」与「AI 强度 · 观战」两栏，均按东/南/西/北四座设置。上手：东家（AI 建议）默认标准，其余默认标准，选强度同时切换该座行牌与 AI 分析深度；观战：每局默认随机，逐座选择 每局随机 / 新手 / 标准 / 高手，并显示本局实际档位（固定档即时生效并保持，随机座位每局重抽）；牌桌不再显示 AI 强度控件；</li>' +
       '<li><b>画质 / 省电</b>：低耗模式降低渲染像素比，卡顿或省电时用；</li>' +
       '<li><b>界面主题</b>：翡翠 / 夜蓝 / 暖檀；</li>' +
       '<li><b>好友约局</b>：本场局数 4/8/16/32（打满自动停下，点「再来一场」开新一场）；单机音效由顶部「音效」开关控制；人数 4 / 2（2 人仅血战，任意一家和牌立即结算）；血战/血流/夹江三种玩法的换三张开关（手动选牌，默认开）；血战 刮风下雨 / 自摸加底 / 天地胡；夹江 点杠花当自摸 / 当点炮、提牌可抢胡；规则类选项下一局生效；</li>' +
@@ -4549,7 +4515,7 @@ if (melds && melds.length) {
     try { if (scene && typeof scene.setQuality === 'function') scene.setQuality(q); } catch (e) {}
   }
 
-  /* ----------------------------- r20：好友约局设置交互 ----------------------------- */
+  /* ----------------------------- r21：好友约局设置交互 ----------------------------- */
   // 换三张：三玩法各自绑定到规则书里同一个模块开关（xhuan / lhuan / jhuan），避免两处状态不同步。
   var HUAN_MOD_KEY = { xuezhan: 'xhuan', xueliu: 'lhuan', jiajiang: 'jhuan' };
   var FRIEND_NOTE_BASE = '单机音效由顶部「音效」开关控制。局数立即生效；换三张（血战 / 血流 / 夹江，默认开，手动选牌）与规则书里的规则模块是同一个开关；底分在「规则」里设 1–10 分；人数（仅血战）、刮风下雨、自摸加底、天地胡、点杠花、提牌抢胡在下一局开始时生效。';
@@ -4659,7 +4625,7 @@ if (melds && melds.length) {
     var sv = document.getElementById('settingsVersion');
     if (sv) {
       var isIpad = location.pathname.indexOf('/ipad/') >= 0;
-      sv.textContent = '版本 r20 · ' + (isIpad ? 'iPad 版' : '手机/通用版') + ' · ' + (navigator.onLine ? '在线' : '离线');
+      sv.textContent = '版本 r21 · ' + (isIpad ? 'iPad 版' : '手机/通用版') + ' · ' + (navigator.onLine ? '在线' : '离线');
     }
   }
 
@@ -4754,11 +4720,75 @@ if (melds && melds.length) {
 
     var settingsModal = document.getElementById('settingsModal');
     var guideModal = document.getElementById('guideModal');
+    // r21：设置弹窗 UI —— 粘性顶栏 + 分区导航；只影响滚动与高亮，不改任何设置逻辑。
+    var settingsCard = settingsModal ? settingsModal.querySelector('.settings-card') : null;
+    var settingsTop = document.getElementById('settingsTop');
+    var settingsNav = document.getElementById('setNav');
+    var setNavChips = settingsNav ? Array.prototype.slice.call(settingsNav.querySelectorAll('[data-set-jump]')) : [];
+    var setNavLockUntil = 0;
+    function markSetNav(id) {
+      for (var i = 0; i < setNavChips.length; i++) {
+        var on = setNavChips[i].getAttribute('data-set-jump') === id;
+        setNavChips[i].classList.toggle('on', on);
+        if (on) setNavChips[i].setAttribute('aria-current', 'true');
+        else setNavChips[i].removeAttribute('aria-current');
+      }
+    }
+    function syncSetNav() {
+      if (!settingsModal || settingsModal.hidden || !settingsCard || !settingsTop || !setNavChips.length) return;
+      // 点击分区导航后的平滑滚动期间/短尾期保留所点的高亮（底部分区无法顶到粘性栏下时不串到相邻项）。
+      if (Date.now() < setNavLockUntil) return;
+      var cardRect = settingsCard.getBoundingClientRect();
+      var offset = settingsTop.offsetHeight + 26;
+      var active = setNavChips[0].getAttribute('data-set-jump');
+      for (var i = 0; i < setNavChips.length; i++) {
+        var sec = document.getElementById(setNavChips[i].getAttribute('data-set-jump'));
+        if (sec && sec.getBoundingClientRect().top - cardRect.top <= offset) active = setNavChips[i].getAttribute('data-set-jump');
+      }
+      if (settingsCard.scrollTop + settingsCard.clientHeight >= settingsCard.scrollHeight - 2) {
+        active = setNavChips[setNavChips.length - 1].getAttribute('data-set-jump');
+      }
+      markSetNav(active);
+    }
+    function jumpToSetSection(id) {
+      if (!settingsCard) return;
+      var target = document.getElementById(id);
+      if (!target) return;
+      var offset = (settingsTop ? settingsTop.offsetHeight : 0) + 12;
+      var y = target.getBoundingClientRect().top - settingsCard.getBoundingClientRect().top + settingsCard.scrollTop - offset;
+      markSetNav(id);
+      setNavLockUntil = Date.now() + 1300;
+      try { settingsCard.scrollTo({ top: Math.max(0, y), behavior: 'smooth' }); }
+      catch (e) { settingsCard.scrollTop = Math.max(0, y); }
+    }
+    if (settingsNav) settingsNav.addEventListener('click', function (e) {
+      var chip = e.target && e.target.closest ? e.target.closest('[data-set-jump]') : null;
+      if (!chip) return;
+      jumpToSetSection(chip.getAttribute('data-set-jump'));
+      Sound.ui();
+    });
+    if (settingsCard) {
+      var navTick = false;
+      var releaseSetNavLock = function () { setNavLockUntil = 0; };
+      ['wheel', 'touchstart', 'pointerdown'].forEach(function (ev) {
+        settingsCard.addEventListener(ev, releaseSetNavLock, { passive: true });
+      });
+      settingsCard.addEventListener('scroll', function () {
+        if (navTick) return;
+        navTick = true;
+        window.requestAnimationFrame(function () { navTick = false; syncSetNav(); });
+      }, { passive: true });
+    }
     function openSettings() {
       closeVariantMenu();
       if (settingsModal) settingsModal.hidden = false;
+      if (settingsCard) settingsCard.scrollTop = 0;
+      setNavLockUntil = 0;
+      markSetNav('aiSec');
       refreshSettingsChips();
+      refreshAIUI();
       refreshDiagnostics();
+      syncSetNav();
       Sound.ui();
     }
     function closeSettings() { if (settingsModal) settingsModal.hidden = true; }
@@ -4782,20 +4812,12 @@ if (melds && melds.length) {
       applyAILevelsNow();
       refreshSettingsChips();
       Sound.ui();
-      toast(AI_SEAT_NAMES[seat] + ' AI 难度：' + AI_LABELS[lv] + (playMode === 'watch' ? '（上手档位，观战请用解说上方控件）' : ' · 即时生效'));
+      toast(AI_SEAT_NAMES[seat] + ' AI 难度：' + AI_LABELS[lv] + (playMode === 'watch' ? '（上手档位；观战强度见 设置 → AI 强度 · 观战）' : ' · 即时生效'));
     });
-    var aiWatchPanel = document.getElementById('aiWatchPanel');
-    if (aiWatchPanel) {
-      var awToggle = document.getElementById('aiWatchToggle');
-      if (awToggle) awToggle.addEventListener('click', function (e) {
-        e.preventDefault(); e.stopPropagation();
-        aiWatchCollapsed = !aiWatchCollapsed;
-        lsSet(AI_WATCH_COLLAPSE_KEY, aiWatchCollapsed ? '1' : '0');
-        refreshAIUI();
-        setTimeout(layoutAiWatchPanel, 0);
-        Sound.ui();
-      });
-      aiWatchPanel.addEventListener('change', function (e) {
+    // r21：观战 AI 强度控件已移入「设置 → AI 强度 · 观战」；固定档即时生效，随机座位则本局重抽。
+    var aiWatchBox = document.getElementById('aiWatchBox');
+    if (aiWatchBox) {
+      aiWatchBox.addEventListener('change', function (e) {
         var sel = e.target && e.target.closest ? e.target.closest('select[data-ai-watch]') : null;
         if (!sel) return;
         var p = Number(sel.getAttribute('data-ai-watch'));
@@ -4804,16 +4826,19 @@ if (melds && melds.length) {
         if (mode !== 'random' && AI_KEYS.indexOf(mode) < 0) mode = 'random';
         aiWatchPrefs[p] = mode;
         saveAIWatchPrefs();
-        if (playMode === 'watch' && !replay.active) {
+        // 与 r21 观战面板的可见范围保持一致：仅正常观战行牌中即时生效；
+        // 上手、复盘、直播清屏、实时接入时只保存偏好（r21 设置入口始终可用）。
+        if (playMode === 'watch' && !replay.active && !streaming && !live.active) {
           aiActual[p] = mode === 'random' ? randomAILevel() : mode;
           applyAILevelsNow();
-          toast(AI_SEAT_NAMES[p] + ' AI 强度：' + AI_WATCH_LABELS[mode] + (mode === 'random' ? '（本局 ' + AI_LABELS[aiActual[p]] + '）' : ' · 即时生效'));
+          toast(AI_SEAT_NAMES[p] + ' 观战 AI 强度：' + AI_WATCH_LABELS[mode] + (mode === 'random' ? '（本局 ' + AI_LABELS[aiActual[p]] + '）' : ' · 即时生效'));
         } else {
           refreshAIUI();
+          toast('观战 AI 强度已保存：' + AI_WATCH_LABELS[mode] + (mode === 'random' ? '（每局随机）' : '（观战开局生效）'));
         }
       });
     }
-    // r20：点击实时解说条目 → 只读回溯到那一步；回溯条 ◀ ▶ / 返回当前
+    // r21：点击实时解说条目 → 只读回溯到那一步；回溯条 ◀ ▶ / 返回当前
     function onFeedStepClick(row) {
       if (!row) return;
       var idx = Number(row.getAttribute('data-ev'));
@@ -4857,7 +4882,7 @@ if (melds && melds.length) {
       var tv = b.getAttribute('data-theme'); applyTheme(tv); lsSet(PREF_KEYS.theme, tv); refreshSettingsChips(); Sound.ui();
       toast('界面主题：' + ({ jade: '翡翠', night: '夜蓝', amber: '暖檀' })[tv]);
     });
-    // r20：好友约局（局数 / 人数 / 换三张 / 血战规则 / 夹江规则）
+    // r21：好友约局（局数 / 人数 / 换三张 / 血战规则 / 夹江规则）
     var friendSec = document.getElementById('friendSec');
     if (friendSec) friendSec.addEventListener('click', function (e) {
       var b = e.target && e.target.closest ? e.target.closest('button[data-friend]') : null;
@@ -4892,7 +4917,7 @@ if (melds && melds.length) {
           try { nw.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
           toast('发现新版本，正在应用…', 2000);
         } else {
-          toast('已是最新版本（' + ((document.querySelector('.loading-ver') || {}).textContent || 'r20') + '）', 2200);
+          toast('已是最新版本（' + ((document.querySelector('.loading-ver') || {}).textContent || 'r21') + '）', 2200);
         }
         setTimeout(refreshDiagnostics, 700);
       } catch (e) { toast('检查更新失败：' + (e.message || e), 2800); }
@@ -5006,7 +5031,7 @@ if (melds && melds.length) {
     els.dingqueModal.addEventListener('click', function (e) {
       // 定缺必须选一个，点遮罩不关闭
     });
-    // r20：手动换三张弹窗（必须选满 3 张确认，点遮罩 / Esc 不关闭）
+    // r21：手动换三张弹窗（必须选满 3 张确认，点遮罩 / Esc 不关闭）
     if (els.huanTiles) els.huanTiles.addEventListener('click', function (e) {
       var b = e.target && e.target.closest ? e.target.closest('[data-huan-idx]') : null;
       if (!b) return;
@@ -5117,7 +5142,6 @@ if (melds && melds.length) {
       btn.setAttribute('aria-label', feedCollapsed ? '展开实时解说' : '收起实时解说');
       btn.title = feedCollapsed ? '展开实时解说' : '收起实时解说';
     }
-    setTimeout(layoutAiWatchPanel, 0);
   }
 
   /* ----------------------------- 启动 ----------------------------- */
@@ -5217,13 +5241,8 @@ if (melds && melds.length) {
       try { new ResizeObserver(syncDecisionHeight).observe(decBarEl); } catch (e) {}
     }
     window.addEventListener('orientationchange', function () {
-      setTimeout(function () { applyAnalysisCollapsed(defaultAnalysisCollapsed(), true); applyFeedCollapsed(defaultFeedCollapsed()); layoutAiWatchPanel(); }, 260);
+      setTimeout(function () { applyAnalysisCollapsed(defaultAnalysisCollapsed(), true); applyFeedCollapsed(defaultFeedCollapsed()); }, 260);
     });
-    window.addEventListener('resize', function () { layoutAiWatchPanel(); });
-    var feedPanelEl = document.getElementById('feedPanel');
-    if (feedPanelEl && window.ResizeObserver) {
-      try { new ResizeObserver(function () { layoutAiWatchPanel(); }).observe(feedPanelEl); } catch (e) {}
-    }
 
     // 初始 UI
     setSpeed(speed);
@@ -5260,7 +5279,6 @@ if (melds && melds.length) {
       get aiSeats() { return aiSeatPrefs.slice(); },
       get aiWatch() { return aiWatchPrefs.slice(); },
       get aiActual() { return aiActual.slice(); },
-      get aiWatchCollapsed() { return aiWatchCollapsed; },
       get baseScore() { return ruleBaseScore; },
       get curRecord() { return curRecord; },
       get matchDone() { return matchDone; },

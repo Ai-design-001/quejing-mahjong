@@ -122,37 +122,6 @@
     <label class="auto"><input type="checkbox" id="autoChk" checked /><span>自动连播</span></label>
   </section>
 
-  <aside class="aiwatch glass" id="aiWatchPanel" aria-label="AI 强度" hidden>
-    <div class="panel-head aiwatch-head">
-      <div class="ph-title"><span class="ph-icon">✦</span> AI 强度</div>
-      <span class="ph-tag" id="aiWatchTag">观战 · 每局随机</span>
-      <button type="button" class="aiwatch-toggle" id="aiWatchToggle" aria-expanded="true" aria-label="收起 AI 强度" title="展开 / 收起 AI 强度"><span class="aw-chev">▾</span></button>
-    </div>
-    <div class="aiwatch-body" id="aiWatchBody">
-      <div class="aiw-row" data-ai-watch-row="0">
-        <span class="aiw-seat">东</span>
-        <select class="aiw-select" data-ai-watch="0" aria-label="东家 AI 强度"><option value="random">每局随机</option><option value="novice">新手</option><option value="standard">标准</option><option value="expert">高手</option></select>
-        <span class="aiw-actual" data-ai-actual="0">本局：标准</span>
-      </div>
-      <div class="aiw-row" data-ai-watch-row="1">
-        <span class="aiw-seat">南</span>
-        <select class="aiw-select" data-ai-watch="1" aria-label="南家 AI 强度"><option value="random">每局随机</option><option value="novice">新手</option><option value="standard">标准</option><option value="expert">高手</option></select>
-        <span class="aiw-actual" data-ai-actual="1">本局：标准</span>
-      </div>
-      <div class="aiw-row" data-ai-watch-row="2">
-        <span class="aiw-seat">西</span>
-        <select class="aiw-select" data-ai-watch="2" aria-label="西家 AI 强度"><option value="random">每局随机</option><option value="novice">新手</option><option value="standard">标准</option><option value="expert">高手</option></select>
-        <span class="aiw-actual" data-ai-actual="2">本局：标准</span>
-      </div>
-      <div class="aiw-row" data-ai-watch-row="3">
-        <span class="aiw-seat">北</span>
-        <select class="aiw-select" data-ai-watch="3" aria-label="北家 AI 强度"><option value="random">每局随机</option><option value="novice">新手</option><option value="standard">标准</option><option value="expert">高手</option></select>
-        <span class="aiw-actual" data-ai-actual="3">本局：标准</span>
-      </div>
-      <div class="aiw-note">随机座位每局重抽；固定档即时生效。强度同时决定该座行牌与 AI 建议/分析。</div>
-    </div>
-  </aside>
-
   <aside class="feed glass" id="feedPanel" aria-label="实时解说">
     <div class="panel-head">
       <div class="ph-title"><span class="live-dot"></span> 实时解说</div>
@@ -320,64 +289,103 @@
 
   <div class="modal-layer" id="settingsModal" hidden>
     <div class="modal-card glass settings-card" role="dialog" aria-label="设置与帮助">
-      <div class="modal-head">
-        <div>
-          <div class="modal-kicker">设置 · 好友约局 · 帮助 · 更新 · 诊断</div>
-          <div class="modal-title">设置与帮助</div>
+      <div class="settings-top" id="settingsTop">
+        <div class="modal-head">
+          <div>
+            <div class="modal-kicker">偏好设置 · 自动保存</div>
+            <div class="modal-title">设置与帮助</div>
+          </div>
+          <button type="button" class="modal-x" id="settingsClose" aria-label="关闭">✕</button>
         </div>
-        <button type="button" class="modal-x" id="settingsClose" aria-label="关闭">✕</button>
+        <nav class="set-nav" id="setNav" aria-label="设置分区">
+          <button type="button" class="set-nav-chip on" data-set-jump="aiSec" aria-current="true">AI 设置</button>
+          <button type="button" class="set-nav-chip" data-set-jump="displaySec">画面</button>
+          <button type="button" class="set-nav-chip" data-set-jump="friendSec">好友约局</button>
+          <button type="button" class="set-nav-chip" data-set-jump="roundSec">本局</button>
+          <button type="button" class="set-nav-chip" data-set-jump="helpSec">帮助</button>
+          <button type="button" class="set-nav-chip" data-set-jump="versionSec">版本</button>
+        </nav>
       </div>
       <div class="settings-body">
-        <section class="set-sec">
-          <div class="set-h"><span>AI 难度 · 上手</span><small>按座位设置：东家（你）的档位控制 AI 建议，南/西/北控制 AI 对手；默认全部标准。选强度即同时切换该座 AI 建议/分析深度。观战强度在实时解说上方调整。</small></div>
-          <div class="ai-seat-grid" id="aiLevelChips">
-            <div class="ai-seat-row">
-              <span class="ai-seat-name">东家<small>你 / AI 建议</small></span>
-              <button type="button" class="set-chip" data-ai-seat="0" data-ai="novice">新手</button>
-              <button type="button" class="set-chip" data-ai-seat="0" data-ai="standard">标准</button>
-              <button type="button" class="set-chip" data-ai-seat="0" data-ai="expert">高手</button>
+        <section class="set-sec set-ai" id="aiSec">
+          <div class="set-h"><span>AI 设置</span><small>按座位分别设置「上手」与「观战」强度；两套档位独立保存，强度联动该座行牌、AI 建议与分析。牌桌不再显示 AI 强度控件。</small></div>
+          <div class="ai-pair">
+            <div class="ai-block ai-up" id="aiUpSec">
+              <div class="set-h set-h-sub"><span>AI 难度 · 上手</span><small>你打牌时：东家（你）的档位控制 AI 建议/分析，南/西/北控制 AI 对手；默认全标准。</small></div>
+              <div class="ai-seat-grid" id="aiLevelChips">
+                <div class="ai-seat-row">
+                  <span class="ai-seat-name">东家<small>你 / AI 建议</small></span>
+                  <button type="button" class="set-chip" data-ai-seat="0" data-ai="novice">新手</button>
+                  <button type="button" class="set-chip" data-ai-seat="0" data-ai="standard">标准</button>
+                  <button type="button" class="set-chip" data-ai-seat="0" data-ai="expert">高手</button>
+                </div>
+                <div class="ai-seat-row">
+                  <span class="ai-seat-name">南家<small>对手</small></span>
+                  <button type="button" class="set-chip" data-ai-seat="1" data-ai="novice">新手</button>
+                  <button type="button" class="set-chip" data-ai-seat="1" data-ai="standard">标准</button>
+                  <button type="button" class="set-chip" data-ai-seat="1" data-ai="expert">高手</button>
+                </div>
+                <div class="ai-seat-row">
+                  <span class="ai-seat-name">西家<small>对手</small></span>
+                  <button type="button" class="set-chip" data-ai-seat="2" data-ai="novice">新手</button>
+                  <button type="button" class="set-chip" data-ai-seat="2" data-ai="standard">标准</button>
+                  <button type="button" class="set-chip" data-ai-seat="2" data-ai="expert">高手</button>
+                </div>
+                <div class="ai-seat-row">
+                  <span class="ai-seat-name">北家<small>对手</small></span>
+                  <button type="button" class="set-chip" data-ai-seat="3" data-ai="novice">新手</button>
+                  <button type="button" class="set-chip" data-ai-seat="3" data-ai="standard">标准</button>
+                  <button type="button" class="set-chip" data-ai-seat="3" data-ai="expert">高手</button>
+                </div>
+              </div>
             </div>
-            <div class="ai-seat-row">
-              <span class="ai-seat-name">南家<small>对手</small></span>
-              <button type="button" class="set-chip" data-ai-seat="1" data-ai="novice">新手</button>
-              <button type="button" class="set-chip" data-ai-seat="1" data-ai="standard">标准</button>
-              <button type="button" class="set-chip" data-ai-seat="1" data-ai="expert">高手</button>
-            </div>
-            <div class="ai-seat-row">
-              <span class="ai-seat-name">西家<small>对手</small></span>
-              <button type="button" class="set-chip" data-ai-seat="2" data-ai="novice">新手</button>
-              <button type="button" class="set-chip" data-ai-seat="2" data-ai="standard">标准</button>
-              <button type="button" class="set-chip" data-ai-seat="2" data-ai="expert">高手</button>
-            </div>
-            <div class="ai-seat-row">
-              <span class="ai-seat-name">北家<small>对手</small></span>
-              <button type="button" class="set-chip" data-ai-seat="3" data-ai="novice">新手</button>
-              <button type="button" class="set-chip" data-ai-seat="3" data-ai="standard">标准</button>
-              <button type="button" class="set-chip" data-ai-seat="3" data-ai="expert">高手</button>
+            <div class="ai-block ai-watch" id="aiWatchSec">
+              <div class="set-h set-h-sub"><span>AI 强度 · 观战</span><small>看 AI 打牌时：每局默认随机；固定档即时生效并保持，随机座位每局重抽。</small></div>
+              <div class="aiw-grid" id="aiWatchBox">
+                <div class="aiw-row" data-ai-watch-row="0">
+                  <span class="aiw-seat">东家</span>
+                  <select class="aiw-select" data-ai-watch="0" aria-label="东家观战 AI 强度"><option value="random">每局随机</option><option value="novice">新手</option><option value="standard">标准</option><option value="expert">高手</option></select>
+                  <span class="aiw-actual" data-ai-actual="0">本局：标准</span>
+                </div>
+                <div class="aiw-row" data-ai-watch-row="1">
+                  <span class="aiw-seat">南家</span>
+                  <select class="aiw-select" data-ai-watch="1" aria-label="南家观战 AI 强度"><option value="random">每局随机</option><option value="novice">新手</option><option value="standard">标准</option><option value="expert">高手</option></select>
+                  <span class="aiw-actual" data-ai-actual="1">本局：标准</span>
+                </div>
+                <div class="aiw-row" data-ai-watch-row="2">
+                  <span class="aiw-seat">西家</span>
+                  <select class="aiw-select" data-ai-watch="2" aria-label="西家观战 AI 强度"><option value="random">每局随机</option><option value="novice">新手</option><option value="standard">标准</option><option value="expert">高手</option></select>
+                  <span class="aiw-actual" data-ai-actual="2">本局：标准</span>
+                </div>
+                <div class="aiw-row" data-ai-watch-row="3">
+                  <span class="aiw-seat">北家</span>
+                  <select class="aiw-select" data-ai-watch="3" aria-label="北家观战 AI 强度"><option value="random">每局随机</option><option value="novice">新手</option><option value="standard">标准</option><option value="expert">高手</option></select>
+                  <span class="aiw-actual" data-ai-actual="3">本局：标准</span>
+                </div>
+                <div class="aiw-note">「本局：…」为随机座位本局实际档位；固定档行会高亮显示档位名。</div>
+              </div>
             </div>
           </div>
         </section>
-        <section class="set-sec">
-          <div class="set-h"><span>画质 / 省电</span><small>自动按设备；卡顿或想省电选低耗（像素比降低），想最清晰选高清</small></div>
-          <div class="set-chips" id="qualityChips">
-            <button type="button" class="set-chip" data-q="auto">自动<small>推荐</small></button>
-            <button type="button" class="set-chip" data-q="high">高清<small>原生 3x</small></button>
-            <button type="button" class="set-chip" data-q="low">低耗<small>省电 · 低像素</small></button>
-          </div>
-        </section>
-        <section class="set-sec">
-          <div class="set-h"><span>界面主题</span><small>只改变界面配色与背景氛围，不影响牌桌判定</small></div>
-          <div class="set-chips" id="themeChips">
-            <button type="button" class="set-chip" data-theme="jade">翡翠<small>默认</small></button>
-            <button type="button" class="set-chip" data-theme="night">夜蓝<small>冷色</small></button>
-            <button type="button" class="set-chip" data-theme="amber">暖檀<small>暖色</small></button>
-          </div>
-        </section>
-        <section class="set-sec">
-          <div class="set-h"><span>新手与帮助</span><small>第一次玩？6 步看懂定缺 / 向听 / 进张 / 飞鸡 / 和牌组合</small></div>
-          <div class="set-actions">
-            <button type="button" class="set-btn primary" id="guideOpen">新手引导</button>
-            <button type="button" class="set-btn" id="rulesOpen2">玩法与规则</button>
+        <section class="set-sec" id="displaySec">
+          <div class="set-h"><span>画面与主题</span><small>只影响界面显示与性能，不影响牌桌判定。</small></div>
+          <div class="disp-pair">
+            <div class="disp-block">
+              <div class="set-h set-h-sub"><span>画质 / 省电</span><small>自动按设备；卡顿或想省电选低耗（降低像素比），想最清晰选高清。</small></div>
+              <div class="set-chips" id="qualityChips">
+                <button type="button" class="set-chip" data-q="auto">自动<small>推荐</small></button>
+                <button type="button" class="set-chip" data-q="high">高清<small>原生 3x</small></button>
+                <button type="button" class="set-chip" data-q="low">低耗<small>省电 · 低像素</small></button>
+              </div>
+            </div>
+            <div class="disp-block">
+              <div class="set-h set-h-sub"><span>界面主题</span><small>只改变界面配色与背景氛围。</small></div>
+              <div class="set-chips" id="themeChips">
+                <button type="button" class="set-chip" data-theme="jade">翡翠<small>默认</small></button>
+                <button type="button" class="set-chip" data-theme="night">夜蓝<small>冷色</small></button>
+                <button type="button" class="set-chip" data-theme="amber">暖檀<small>暖色</small></button>
+              </div>
+            </div>
           </div>
         </section>
         <section class="set-sec set-friend" id="friendSec">
@@ -431,21 +439,28 @@
           </div>
           <div class="set-note" id="friendNote">单机音效由顶部「音效」开关控制。局数立即生效；换三张（血战 / 血流 / 夹江，默认开，手动选牌）与规则书里的规则模块是同一个开关；底分在「规则」里设 1–10 分；人数（仅血战）、刮风下雨、自摸加底、天地胡、点杠花、提牌抢胡在下一局开始时生效。</div>
         </section>
-        <section class="set-sec">
-          <div class="set-h"><span>本局操作</span><small>仅上手模式可用；认输后本局退出，不再摸打并按规则参与结算</small></div>
+        <section class="set-sec set-action set-row" id="roundSec">
+          <div class="set-h"><span>本局操作</span><small>仅上手模式可用；认输后本局退出，不再摸打并按规则参与结算。</small></div>
           <div class="set-actions">
-            <button type="button" class="set-btn" id="surrenderBtn">认输本局</button>
+            <button type="button" class="set-btn danger" id="surrenderBtn">认输本局</button>
           </div>
         </section>
-        <section class="set-sec">
-          <div class="set-h"><span>版本与更新</span><small id="settingsVersion">版本 r20</small></div>
+        <section class="set-sec set-row" id="helpSec">
+          <div class="set-h"><span>新手与帮助</span><small>第一次玩？6 步看懂定缺 / 向听 / 进张 / 飞鸡 / 和牌组合。</small></div>
+          <div class="set-actions">
+            <button type="button" class="set-btn primary" id="guideOpen">新手引导</button>
+            <button type="button" class="set-btn" id="rulesOpen2">玩法与规则</button>
+          </div>
+        </section>
+        <section class="set-sec set-about" id="versionSec">
+          <div class="set-h"><span>版本与更新</span><small id="settingsVersion">版本 r21</small></div>
           <div class="set-actions">
             <button type="button" class="set-btn primary" id="checkUpdateBtn">检查更新</button>
             <button type="button" class="set-btn" id="clearCacheBtn">清缓存重载</button>
             <button type="button" class="set-btn" id="copyDiagBtn">复制诊断信息</button>
           </div>
           <div class="set-diag" id="diagInfo">正在收集诊断信息…</div>
-          <div class="set-note">更新后如果主屏幕图标仍是旧界面：删掉旧图标 → Safari 打开本页刷新两次（加载页显示版本 r20）→ 重新「添加到主屏幕」。</div>
+          <div class="set-note">更新后如果主屏幕图标仍是旧界面：删掉旧图标 → Safari 打开本页刷新两次（加载页显示版本 r21）→ 重新「添加到主屏幕」。</div>
         </section>
       </div>
     </div>
@@ -493,7 +508,7 @@
     <div class="loading-title">雀境</div>
     <div class="loading-text">摆桌 · 洗牌 · 入座</div>
     <div class="loading-bar"><i></i></div>
-    <div class="loading-ver">版本 r20</div>
+    <div class="loading-ver">版本 r21</div>
     <button type="button" class="loading-retry" id="loadingRetry" hidden>重新加载</button>
   </div>
 </div>
@@ -531,7 +546,7 @@
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       window.addEventListener('load', function () {
         var hadController = !!navigator.serviceWorker.controller;
-        navigator.serviceWorker.register('sw.js?r20', { updateViaCache: 'none' }).then(function (reg) {
+        navigator.serviceWorker.register('sw.js?r21', { updateViaCache: 'none' }).then(function (reg) {
           function activateWaiting(w) { if (!w) return; try { w.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {} }
           if (reg.waiting) activateWaiting(reg.waiting);
           reg.addEventListener('updatefound', function () {
