@@ -122,11 +122,48 @@
     <label class="auto"><input type="checkbox" id="autoChk" checked /><span>自动连播</span></label>
   </section>
 
+  <aside class="aiwatch glass" id="aiWatchPanel" aria-label="AI 强度" hidden>
+    <div class="panel-head aiwatch-head">
+      <div class="ph-title"><span class="ph-icon">✦</span> AI 强度</div>
+      <span class="ph-tag" id="aiWatchTag">观战 · 每局随机</span>
+      <button type="button" class="aiwatch-toggle" id="aiWatchToggle" aria-expanded="true" aria-label="收起 AI 强度" title="展开 / 收起 AI 强度"><span class="aw-chev">▾</span></button>
+    </div>
+    <div class="aiwatch-body" id="aiWatchBody">
+      <div class="aiw-row" data-ai-watch-row="0">
+        <span class="aiw-seat">东</span>
+        <select class="aiw-select" data-ai-watch="0" aria-label="东家 AI 强度"><option value="random">每局随机</option><option value="novice">新手</option><option value="standard">标准</option><option value="expert">高手</option></select>
+        <span class="aiw-actual" data-ai-actual="0">本局：标准</span>
+      </div>
+      <div class="aiw-row" data-ai-watch-row="1">
+        <span class="aiw-seat">南</span>
+        <select class="aiw-select" data-ai-watch="1" aria-label="南家 AI 强度"><option value="random">每局随机</option><option value="novice">新手</option><option value="standard">标准</option><option value="expert">高手</option></select>
+        <span class="aiw-actual" data-ai-actual="1">本局：标准</span>
+      </div>
+      <div class="aiw-row" data-ai-watch-row="2">
+        <span class="aiw-seat">西</span>
+        <select class="aiw-select" data-ai-watch="2" aria-label="西家 AI 强度"><option value="random">每局随机</option><option value="novice">新手</option><option value="standard">标准</option><option value="expert">高手</option></select>
+        <span class="aiw-actual" data-ai-actual="2">本局：标准</span>
+      </div>
+      <div class="aiw-row" data-ai-watch-row="3">
+        <span class="aiw-seat">北</span>
+        <select class="aiw-select" data-ai-watch="3" aria-label="北家 AI 强度"><option value="random">每局随机</option><option value="novice">新手</option><option value="standard">标准</option><option value="expert">高手</option></select>
+        <span class="aiw-actual" data-ai-actual="3">本局：标准</span>
+      </div>
+      <div class="aiw-note">随机座位每局重抽；固定档即时生效。强度同时决定该座行牌与 AI 建议/分析。</div>
+    </div>
+  </aside>
+
   <aside class="feed glass" id="feedPanel" aria-label="实时解说">
     <div class="panel-head">
       <div class="ph-title"><span class="live-dot"></span> 实时解说</div>
       <span class="ph-tag" id="eventCount">0</span>
       <button type="button" class="feed-toggle" id="feedToggle" aria-expanded="true" aria-label="收起实时解说" title="展开 / 收起实时解说"><span class="ft-chev">▾</span></button>
+    </div>
+    <div class="feed-reviewbar" id="feedReviewBar" hidden>
+      <span class="frb-step" id="feedReviewStep">第 0 / 0 步</span>
+      <button type="button" class="frb-btn" id="feedReviewPrev" aria-label="上一步" title="上一步">◀</button>
+      <button type="button" class="frb-btn" id="feedReviewNext" aria-label="下一步" title="下一步">▶</button>
+      <button type="button" class="frb-btn frb-exit" id="feedReviewExit" title="回到当前牌局">返回当前</button>
     </div>
     <div class="feed-list" id="feed"></div>
   </aside>
@@ -292,11 +329,32 @@
       </div>
       <div class="settings-body">
         <section class="set-sec">
-          <div class="set-h"><span>AI 难度</span><small>四川 / 夹江 AI 对手与 AI 建议：新手不防守；标准看副露与牌河；高手更重视安全牌</small></div>
-          <div class="set-chips" id="aiLevelChips">
-            <button type="button" class="set-chip" data-ai="novice">新手<small>纯进攻 · 不防守</small></button>
-            <button type="button" class="set-chip" data-ai="standard">标准<small>基础防守</small></button>
-            <button type="button" class="set-chip" data-ai="expert">高手<small>积极避险</small></button>
+          <div class="set-h"><span>AI 难度 · 上手</span><small>按座位设置：东家（你）的档位控制 AI 建议，南/西/北控制 AI 对手；默认全部标准。选强度即同时切换该座 AI 建议/分析深度。观战强度在实时解说上方调整。</small></div>
+          <div class="ai-seat-grid" id="aiLevelChips">
+            <div class="ai-seat-row">
+              <span class="ai-seat-name">东家<small>你 / AI 建议</small></span>
+              <button type="button" class="set-chip" data-ai-seat="0" data-ai="novice">新手</button>
+              <button type="button" class="set-chip" data-ai-seat="0" data-ai="standard">标准</button>
+              <button type="button" class="set-chip" data-ai-seat="0" data-ai="expert">高手</button>
+            </div>
+            <div class="ai-seat-row">
+              <span class="ai-seat-name">南家<small>对手</small></span>
+              <button type="button" class="set-chip" data-ai-seat="1" data-ai="novice">新手</button>
+              <button type="button" class="set-chip" data-ai-seat="1" data-ai="standard">标准</button>
+              <button type="button" class="set-chip" data-ai-seat="1" data-ai="expert">高手</button>
+            </div>
+            <div class="ai-seat-row">
+              <span class="ai-seat-name">西家<small>对手</small></span>
+              <button type="button" class="set-chip" data-ai-seat="2" data-ai="novice">新手</button>
+              <button type="button" class="set-chip" data-ai-seat="2" data-ai="standard">标准</button>
+              <button type="button" class="set-chip" data-ai-seat="2" data-ai="expert">高手</button>
+            </div>
+            <div class="ai-seat-row">
+              <span class="ai-seat-name">北家<small>对手</small></span>
+              <button type="button" class="set-chip" data-ai-seat="3" data-ai="novice">新手</button>
+              <button type="button" class="set-chip" data-ai-seat="3" data-ai="standard">标准</button>
+              <button type="button" class="set-chip" data-ai-seat="3" data-ai="expert">高手</button>
+            </div>
           </div>
         </section>
         <section class="set-sec">
@@ -371,7 +429,7 @@
               <button type="button" class="set-chip mini" data-friend="tiRob" data-val="0">提牌不可抢胡<small>关闭抢胡窗口</small></button>
             </div>
           </div>
-          <div class="set-note" id="friendNote">单机音效由顶部「音效」开关控制。局数立即生效；换三张（血战 / 血流 / 夹江，默认开，手动选牌）与规则书里的规则模块是同一个开关；人数（仅血战）、刮风下雨、自摸加底、天地胡、点杠花、提牌抢胡在下一局开始时生效。</div>
+          <div class="set-note" id="friendNote">单机音效由顶部「音效」开关控制。局数立即生效；换三张（血战 / 血流 / 夹江，默认开，手动选牌）与规则书里的规则模块是同一个开关；底分在「规则」里设 1–10 分；人数（仅血战）、刮风下雨、自摸加底、天地胡、点杠花、提牌抢胡在下一局开始时生效。</div>
         </section>
         <section class="set-sec">
           <div class="set-h"><span>本局操作</span><small>仅上手模式可用；认输后本局退出，不再摸打并按规则参与结算</small></div>
@@ -380,14 +438,14 @@
           </div>
         </section>
         <section class="set-sec">
-          <div class="set-h"><span>版本与更新</span><small id="settingsVersion">版本 r19</small></div>
+          <div class="set-h"><span>版本与更新</span><small id="settingsVersion">版本 r20</small></div>
           <div class="set-actions">
             <button type="button" class="set-btn primary" id="checkUpdateBtn">检查更新</button>
             <button type="button" class="set-btn" id="clearCacheBtn">清缓存重载</button>
             <button type="button" class="set-btn" id="copyDiagBtn">复制诊断信息</button>
           </div>
           <div class="set-diag" id="diagInfo">正在收集诊断信息…</div>
-          <div class="set-note">更新后如果主屏幕图标仍是旧界面：删掉旧图标 → Safari 打开本页刷新两次（加载页显示版本 r19）→ 重新「添加到主屏幕」。</div>
+          <div class="set-note">更新后如果主屏幕图标仍是旧界面：删掉旧图标 → Safari 打开本页刷新两次（加载页显示版本 r20）→ 重新「添加到主屏幕」。</div>
         </section>
       </div>
     </div>
@@ -435,7 +493,7 @@
     <div class="loading-title">雀境</div>
     <div class="loading-text">摆桌 · 洗牌 · 入座</div>
     <div class="loading-bar"><i></i></div>
-    <div class="loading-ver">版本 r19</div>
+    <div class="loading-ver">版本 r20</div>
     <button type="button" class="loading-retry" id="loadingRetry" hidden>重新加载</button>
   </div>
 </div>
@@ -473,7 +531,7 @@
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       window.addEventListener('load', function () {
         var hadController = !!navigator.serviceWorker.controller;
-        navigator.serviceWorker.register('sw.js?r19', { updateViaCache: 'none' }).then(function (reg) {
+        navigator.serviceWorker.register('sw.js?r20', { updateViaCache: 'none' }).then(function (reg) {
           function activateWaiting(w) { if (!w) return; try { w.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {} }
           if (reg.waiting) activateWaiting(reg.waiting);
           reg.addEventListener('updatefound', function () {

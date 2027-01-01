@@ -171,6 +171,8 @@
     // v7.2 好友约局选项（默认保持 r18 行为）
     twoPlayers: false, gangMoney: true, selfDrawAddBase: false,
     tiandiHu: false, diangangHuaPao: false, tiRob: true,
+    // v7.3：底分（1–10，整数；所有收付按底分缩放；默认 1 保持旧行为）
+    baseScore: 1,
     // 旧版计分开关（保留键位以兼容旧配置；v7 起不再生效）
     chickenGift: false, freeCap: false
   };
@@ -180,17 +182,28 @@
     for (var rk in RULE_DEFAULTS) activeRules[rk] = RULE_DEFAULTS[rk];
     if (o) for (var k2 in o) {
       if (!(k2 in RULE_DEFAULTS)) continue;
-      activeRules[k2] = (k2 === 'capValue') ? (Number(o[k2]) || 0) : !!o[k2];
+      if (k2 === 'capValue') activeRules[k2] = Number(o[k2]) || 0;
+      else if (k2 === 'baseScore') {
+        var bsc = Math.round(Number(o[k2]));
+        if (!isFinite(bsc) || bsc < 1) bsc = 1;
+        if (bsc > 10) bsc = 10;
+        activeRules[k2] = bsc;
+      } else activeRules[k2] = !!o[k2];
     }
     return getRuleOptions();
   }
   function getRuleOptions() {
     var out = {};
-    for (var rk in RULE_DEFAULTS) out[rk] = (rk === 'capValue') ? (Number(activeRules[rk]) || 0) : !!activeRules[rk];
+    for (var rk in RULE_DEFAULTS) {
+      if (rk === 'capValue') out[rk] = Number(activeRules[rk]) || 0;
+      else if (rk === 'baseScore') out[rk] = Math.min(10, Math.max(1, Math.round(Number(activeRules[rk])) || 1));
+      else out[rk] = !!activeRules[rk];
+    }
     return out;
   }
   function ruleOn(k) {
     if (k === 'capValue') return Number(activeRules[k]) || 0;
+    if (k === 'baseScore') return Math.min(10, Math.max(1, Math.round(Number(activeRules[k])) || 1));
     return activeRules[k] !== undefined ? !!activeRules[k] : !!RULE_DEFAULTS[k];
   }
   setRuleOptions({});
@@ -201,9 +214,13 @@
     return v.maxFan;
   }
   function minFanFor(v) { return v.minFan || 0; }
-  // 统一把「玩法的番数/倍数」换算成分数（底注=1）
+  function baseScoreNow() {
+    return Math.min(10, Math.max(1, Math.round(Number(activeRules.baseScore)) || 1));
+  }
+  // 统一把「玩法的番数/倍数」换算成分数（底注 = 底分，默认 1）
   function scoreMoneyFor(v, fan) {
-    return v.scoreMode === 'mult' ? Math.max(1, fan) : Math.pow(2, fan);
+    var units = v.scoreMode === 'mult' ? Math.max(1, fan) : Math.pow(2, fan);
+    return units * baseScoreNow();
   }
 
   /* =========================================================================
@@ -1064,12 +1081,33 @@
     standard: { key: 'standard', label: '标准', riskWeight: 2.2, hint: '基础防守，看副露与牌河' },
     expert: { key: 'expert', label: '高手', riskWeight: 4.5, hint: '更重视安全牌与对手听牌' }
   };
-  var aiDifficulty = 'standard';
-  function setAIDifficulty(level) {
-    if (AI_LEVELS[level]) aiDifficulty = level;
-    return aiDifficulty;
+  var AI_KEYS = ['novice', 'standard', 'expert'];
+  // v7.3：AI 难度按座位独立设置；默认四家全部标准（兼容 r19 行为）。
+  var aiSeatLevels = ['standard', 'standard', 'standard', 'standard'];
+  function setAILevels(levels) {
+    var next = ['standard', 'standard', 'standard', 'standard'];
+    if (Array.isArray(levels)) {
+      for (var i = 0; i < 4; i++) if (AI_LEVELS[levels[i]]) next[i] = levels[i];
+    } else if (levels && typeof levels === 'object') {
+      for (var j = 0; j < 4; j++) if (AI_LEVELS[levels[j]]) next[j] = levels[j];
+    }
+    aiSeatLevels = next;
+    return aiSeatLevels.slice();
   }
-  function getAIDifficulty() { return aiDifficulty; }
+  function getAILevels() { return aiSeatLevels.slice(); }
+  function getAILevelFor(p) {
+    var n = Number(p);
+    return (n >= 0 && n < 4 && AI_LEVELS[aiSeatLevels[n]]) ? aiSeatLevels[n] : 'standard';
+  }
+  // 旧接口：全局设置 = 把四家都设成同一档；读取时四家相同返回该档，混合时返回 'mixed'。
+  function setAIDifficulty(level) {
+    if (AI_LEVELS[level]) aiSeatLevels = [level, level, level, level];
+    return getAIDifficulty();
+  }
+  function getAIDifficulty() {
+    for (var i = 1; i < 4; i++) if (aiSeatLevels[i] !== aiSeatLevels[0]) return 'mixed';
+    return aiSeatLevels[0];
+  }
   function suitOfKind(k) { return k < 9 ? 0 : (k < 18 ? 1 : (k < 27 ? 2 : -1)); }
 
   /** 对手威胁度 0..1：副露多、手牌少、牌墙快完 → 更可能已听牌。 */
@@ -1227,7 +1265,8 @@
       cand.riskDetail = riskInfo.detail;
       cands.push(cand);
     }
-    var level = AI_LEVELS[aiDifficulty] || AI_LEVELS.standard;
+    var myLevel = getAILevelFor(p);
+    var level = AI_LEVELS[myLevel] || AI_LEVELS.standard;
     function rank(a, b) {
       if (a.missingAfter !== b.missingAfter) return a.missingAfter - b.missingAfter;
       var sa = a.shanten === null ? 99 : a.shanten;
@@ -1247,7 +1286,7 @@
     if (best) {
       best.adjustedUkeire = Math.round((best.ukeireCount - (best.risk || 0) * level.riskWeight) * 100) / 100;
     }
-    return { candidates: cands, best: best, info: info, aiLevel: aiDifficulty };
+    return { candidates: cands, best: best, info: info, aiLevel: myLevel };
   }
 
   function emptyAnalysis(missing, dingque) {
@@ -1369,7 +1408,7 @@
         ukeire: best.ukeire,
         risk: best.risk || 0,
         riskDetail: best.riskDetail || [],
-        aiLevel: aiDifficulty
+        aiLevel: getAILevelFor(p)
       };
       if (info.missing > 0) out.reason = '定缺：先打缺门牌';
       return out;
@@ -1815,7 +1854,7 @@
       var pl = s.players[p];
       if (countWildTiles(countsOf(pl.hand), pl.melds) < 4) continue;
       this._fourWildPaid[p] = true;
-      var pay = 32, deltas = [0, 0, 0, 0];
+      var pay = 32 * baseScoreNow(), deltas = [0, 0, 0, 0];
       for (var i = 0; i < 4; i++) {
         if (i === p) continue;
         this._scores[i] -= pay;
@@ -2310,7 +2349,7 @@ Game.prototype._doAnGangS = function (p, t) {
   if (this._passLock) this._passLock[p] = null;
   // 暗杠 2 倍底注：血流向其他三家收；血战/夹江向其他未胡牌且未认输的玩家收。
   var gm = this.variant !== 'xuezhan' || ruleOn('gangMoney');
-  var pay = 2;
+  var pay = 2 * baseScoreNow();
   var payers = [];
   if (gm) {
     for (i = 0; i < 4; i++) {
@@ -2389,7 +2428,7 @@ Game.prototype._doBuGangS = function (p, mi, t) {
   pl.xueliuMustDiscard = null;
   pl.forbidDiscard = null;
   if (this._passLock) this._passLock[p] = null;
-  var pay = 1;
+  var pay = 1 * baseScoreNow();
   var payers = [];
   if (this.variant === 'xueliu') {
     // 血流：补杠 1 倍底注，只向「放碰玩家」（碰这张牌的来源）收。
@@ -2966,7 +3005,7 @@ Game.prototype._discardEvent = function () {
     if (claim === 'gang') {
       // 直杠：血流 1 倍底注；血战/夹江 2 倍底注，向点杠玩家收
       var gm = this.variant !== 'xuezhan' || ruleOn('gangMoney');
-      var bonus = this.variant === 'xueliu' ? 1 : 2;
+      var bonus = (this.variant === 'xueliu' ? 1 : 2) * baseScoreNow();
       if (gm) {
         this._scores[discarder] -= bonus;
         this._scores[q] += bonus;
@@ -3233,7 +3272,7 @@ Game.prototype._emitWinS = function (playerIdx, from, tile, selfDraw, special) {
 
     if (ruleOn('settleCheck')) {
       // 查花猪：每个花猪赔每个「非花猪」玩家（含已和牌者；其他花猪不付）
-      var huazhuPay = v.huazhuPay > 0 ? v.huazhuPay : scoreMoneyFor(v, maxFanFor(v));
+      var huazhuPay = v.huazhuPay > 0 ? v.huazhuPay * baseScoreNow() : scoreMoneyFor(v, maxFanFor(v));
       for (i = 0; i < checkSet.length; i++) {
         q = checkSet[i];
         if (!isHuazhu[q]) continue;
@@ -3489,6 +3528,9 @@ Game.prototype._emitWinS = function (playerIdx, from, tile, selfDraw, special) {
     evaluateDiscards: evaluateDiscards,
     setAIDifficulty: setAIDifficulty,
     getAIDifficulty: getAIDifficulty,
+    setAILevels: setAILevels,
+    getAILevels: getAILevels,
+    getAILevelFor: getAILevelFor,
     AI_LEVELS: AI_LEVELS,
     setRuleOptions: setRuleOptions,
     getRuleOptions: getRuleOptions,

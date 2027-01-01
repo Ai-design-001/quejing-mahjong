@@ -841,6 +841,9 @@
         if (isFinite(v)) this._scores[i] = v;
       }
     }
+    // v7.3：底分（1–10，整数；默认 1）。推倒胡番数不变，收付按底分缩放。
+    this._baseScore = 1;
+    if (options.baseScore !== undefined) this.setBaseScore(options.baseScore);
 
     this._round = 0;
     this.round = 0;
@@ -875,6 +878,18 @@
     this._resolveCtx = null;           // 手动响应流程中的弃牌响应上下文
     this._skipAutoWin = false;         // 过胡后碰/吃：紧接着的那次出牌不再自动自摸和牌
   }
+
+  /** v7.3：设置 / 读取推倒胡底分（1–10 整数，默认 1）。 */
+  Game.prototype.setBaseScore = function (score) {
+    var n = Math.round(Number(score));
+    if (!isFinite(n) || n < 1) n = 1;
+    if (n > 10) n = 10;
+    this._baseScore = n;
+    return this._baseScore;
+  };
+  Game.prototype.getBaseScore = function () {
+    return this._baseScore || 1;
+  };
 
   /**
    * 开始新一局：round 从 1 递增；庄家=(round-1)%4；圈风=floor((round-1)/4)%4；
@@ -1643,16 +1658,17 @@
     var patterns = info.patterns;
     var fan = info.fan;
 
+    var baseScore = this.getBaseScore();
     var deltas = [0, 0, 0, 0];
     if (selfDraw) {
       for (var i = 0; i < 4; i++) {
         if (i === playerIdx) continue;
-        deltas[i] = -fan;
-        deltas[playerIdx] += fan;
+        deltas[i] = -fan * baseScore;
+        deltas[playerIdx] += fan * baseScore;
       }
     } else {
-      deltas[from] = -3 * fan;
-      deltas[playerIdx] = 3 * fan;
+      deltas[from] = -3 * fan * baseScore;
+      deltas[playerIdx] = 3 * fan * baseScore;
     }
     for (var p = 0; p < 4; p++) {
       this._scores[p] += deltas[p];
@@ -1688,6 +1704,7 @@
       hand: pl.hand.slice(),
       patterns: patternOut,
       fan: fan,
+      baseScore: baseScore,
       deltas: deltas,
       scores: this._scores.slice(),
       hands: hands,
