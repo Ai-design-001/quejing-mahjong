@@ -39,6 +39,9 @@
     replayFile: $('replayFile'), replayCaption: $('replayCaption'),
     decisionBar: $('decisionBar'), decKicker: $('decKicker'), decText: $('decText'), decActions: $('decActions'),
     dingqueModal: $('dingqueModal'), dqOptions: $('dqOptions'),
+    huanModal: $('huanModal'), huanKicker: $('huanKicker'), huanTitle: $('huanTitle'), huanMeta: $('huanMeta'), huanRec: $('huanRec'),
+    huanTiles: $('huanTiles'), huanCount: $('huanCount'), huanRecBtn: $('huanRecBtn'),
+    huanClearBtn: $('huanClearBtn'), huanConfirmBtn: $('huanConfirmBtn'), huanHint: $('huanHint'),
     rulesModal: $('rulesModal'), rulesClose: $('rulesClose'), ruleGrid: $('ruleGrid'), ruleNotes: $('ruleNotes'),
     ruleOptions: $('ruleOptions'), ruleCurrentName: $('ruleCurrentName'), ruleCurrentTags: $('ruleCurrentTags'),
     streamBar: $('streamBar'), streamComment: $('streamComment'), streamScores: $('streamScores'), streamExit: $('streamExit'),
@@ -70,10 +73,10 @@
       key: 'xuezhan', label: '四川 · 血战到底', engine: 'sichuan', settleTitle: '血战结束',
       scoreMode: 'mult', maxFan: 20, capOptions: [20, 64, 128, 256],
       sub: '108 张 · 定缺 · 血战到底 · 平胡3 / 对对胡5 / 七对10 / 十八罗汉64 · 默认20倍封顶',
-      desc: '108 张无字牌，定缺；胡一家少一家，直到 3 家胡牌/认输或牌墙摸完。新规：平胡3、对对胡5、七对/金钩钓10、龙七对8、十八罗汉64；清一色×4、根/杠上花/杠上炮/抢杠/海底×2、自摸+1；默认20倍封顶。',
+      desc: '108 张无字牌，定缺；胡一家少一家，直到 3 家胡牌/认输或牌墙摸完。新规：平胡3、对对胡5、七对/金钩钓10、龙七对8、十八罗汉64；清一色×4、根/杠上花/杠上炮/抢杠/海底×2、自摸+1；默认20倍封顶。好友约局：2 人血战（任意一家和牌立即结算）、刮风下雨开关、自摸加底、天地胡 32 倍。',
       rules: [
         '<span class="rn-h">四川 · 血战到底 · 新规（v7）</span>',
-        '<b>牌与开局</b>：108 张（万/条/筒 1–9，无字牌）；换三张（同花色 3 张，方向顺/逆/对家随机）→ 定缺 → 庄家起逆时针打牌。',
+        '<b>牌与开局</b>：108 张（万/条/筒 1–9，无字牌）；换三张（默认开启，可在「设置 → 好友约局」或规则模块关闭；同花色 3 张，方向顺/逆/对家随机；手动选牌：上手在弹窗里点选 3 张，AI 座位自动推荐）→ 定缺 → 庄家起逆时针打牌。',
         '<b>定缺</b>：每人选 1 门为缺；手中有缺牌必须先打缺；缺门牌不能碰/杠；缺一门才能胡；花猪照查。',
         '<b>出牌与副露</b>：无吃；可碰、直杠、补杠、暗杠；牌墙为 0 不能开杠；碰后若可补杠/暗杠须等下次自己摸牌；胡牌者退出，认输者跳过；3 家胡牌/认输或墙空结束。',
         '<b>胡牌</b>：点炮、自摸、抢杠；一炮多响、多人抢杠（只抢补杠）。先弃后胡：过牌后在自己下一次操作前不能胡同张或更小番，加番可胡。牌墙剩余 ≤4 张时能胡必胡；若与先弃后胡同存，遵从先弃后胡。',
@@ -83,17 +86,18 @@
         '<b>算分</b>：总番数 = min(基本倍数 × 加番倍数 + 自摸, 当前封顶)；牌型番钱 = 底注 × 总番数。默认 20 倍封顶；好友约局可选 20/64/128/256。',
         '<b>杠钱</b>：直杠 2 倍向点杠玩家收；补杠 1 倍、暗杠 2 倍向其他未胡且未认输玩家收；被抢的杠不算杠钱；流局未听牌且未认输玩家退回已付杠钱。',
         '<b>查花猪 / 查叫</b>：花猪固定赔 32 倍底注；花猪只赔花猪不赔查叫；查叫按未胡且听牌玩家最大番与封顶取小。',
-        '<b>实现说明</b>：换三张当前自动选牌、方向随机；好友约局的 2 人、刮风下雨开关、自摸加底、天地胡未做。'
+        '<b>好友约局</b>：局数 4/8/16/32（打满自动停下，可「再来一场」）；单机音效由顶部「音效」开关控制；人数 4 / 2 —— 2 人仅血战生效：只发东南两家各 13 张、牌墙剩 82 张，换三张为两家对换，任意一家和牌后立即结算（剩下一家按未和者参加查花猪 / 查大叫）；血战规则可在设置里开关：刮风下雨（关闭后所有杠钱不计、也不退杠）、自摸加底（自摸在 +1 之外再 +1 底，总 +2）、天地胡（天胡 / 地胡按 32 倍 6 番固定，不叠加其他牌型与加成，仍受封顶）。局数立即生效，其余规则项下一局开始时生效。',
+        '<b>实现说明</b>：换三张已改为手动选牌（上手点选 3 张同花色；观战与 AI 座位自动按推荐选牌）；2 人血战、刮风下雨开关、自摸加底、天地胡已接入「设置 → 好友约局」，规则项下一局生效。'
       ].join('<br>')
     },
     xueliu: {
       key: 'xueliu', label: '四川 · 血流成河', engine: 'sichuan', settleTitle: '血流结束',
       scoreMode: 'exp', maxFan: 6, capOptions: [6],
       sub: '108 张 · 定缺 · 胡后不离场 · 平胡0 / 对对胡1 / 金钩钓3 / 清龙七对5 · 6番封顶',
-      desc: '108 张无字牌，无癞子；换三张（任意花色 3 张）→定缺；胡后不离场、可以继续胡，直到牌墙摸完。新规番型与另加番照表；查花猪 32 倍；补杠向放碰玩家收。',
+      desc: '108 张无字牌，无癞子；换三张（任意花色 3 张，手动选牌）→定缺；胡后不离场、可以继续胡，直到牌墙摸完。新规番型与另加番照表；查花猪 32 倍；补杠向放碰玩家收。',
       rules: [
         '<span class="rn-h">四川 · 血流成河 · 新规（v7）</span>',
-        '<b>牌与开局</b>：108 张，无癞子；换三张（任意花色 3 张，方向顺/逆/对家随机）→ 定缺 → 庄家逆时针；胡后不退出，可继续胡到牌墙摸完。',
+        '<b>牌与开局</b>：108 张，无癞子；换三张（默认开启，可在「设置 → 好友约局」或规则模块关闭；任意花色 3 张，可跨花色，方向顺/逆/对家随机；手动选牌：上手在弹窗里点选 3 张，AI 座位自动推荐）→ 定缺 → 庄家逆时针；胡后不退出，可继续胡到牌墙摸完。',
         '<b>定缺</b>：选 1 门为缺；先打缺；缺一门才能胡。',
         '<b>出牌与副露</b>：无吃；碰/杠不能用缺牌；牌墙为 0 不能再开杠；开杠后从牌墙尾补牌。',
         '<b>胡牌</b>：点炮、自摸、抢杠；一炮多响；只抢补杠。先弃后胡允许；非首次胡牌能胡必胡（冲突时以能胡必胡为准）。',
@@ -103,31 +107,33 @@
         '<b>算分</b>：总番数 = min(基本番型 + 另加番, 6)；牌型番钱 = 底注 × 2^总番数。',
         '<b>杠钱</b>：直杠 1 倍向点杠玩家收；补杠 1 倍向放碰玩家收；暗杠 2 倍向其他三家收；被抢的杠不算；流局退杠。',
         '<b>流局</b>：查花猪固定赔 32 倍底注；花猪只赔花猪不赔查叫；查叫按未胡且听牌玩家最大番与封顶取小。',
-        '<b>实现说明</b>：换三张自动选牌（任意花色 3 张）；查缺在打牌阶段通过「必须打缺牌」强制；结束=牌墙摸完（全员认输可提前结束）。'
+        '<b>实现说明</b>：换三张已改为手动选牌（任意花色 3 张，可跨花色；AI 座位自动推荐）；查缺在打牌阶段通过「必须打缺牌」强制；结束=牌墙摸完（全员认输可提前结束）。'
       ].join('<br>')
     },
 jiajiang: {
   key: 'jiajiang', label: '夹江 · 幺鸡麻将', engine: 'sichuan', settleTitle: '幺鸡结算',
   scoreMode: 'exp', maxFan: 6, capOptions: [5, 6, 7],
   sub: '108 张 · 幺鸡癞子 · 软/硬碰杠 · 平胡0 / 大对子1 / 清龙七对5 · 默认6番封顶',
-  desc: '108 张血战底子；1条=幺鸡癞子；换三张（同花色）→定缺；软碰最多1癞、软杠最多2癞；平胡0/大对子1/七对2/清七对3/龙七对4/清大对4/清龙七对5；自摸、无鸡、根等另加番；默认6番封顶；四癞子钱32倍即时。',
+  desc: '108 张血战底子；1条=幺鸡癞子；换三张（同花色、手动选牌）→定缺；软碰最多1癞、软杠最多2癞；平胡0/大对子1/七对2/清七对3/龙七对4/清大对4/清龙七对5；自摸、无鸡、根等另加番；默认6番封顶；四癞子钱32倍即时；提牌真牌可被抢胡。',
   rules: [
     '<span class="rn-h">夹江 · 幺鸡麻将 · 新规（v7）</span>',
     '<b>牌与癞子</b>：108 张万/条/筒；1 条即幺鸡，为万能癞子，可替代任意牌，也可当作 1 条本身参与和牌；癞子不允许打出（仅剩癞子且无法和牌的极端情况由引擎兜底）。',
-    '<b>开局</b>：换三张（同花色 3 张，方向顺/逆/对家随机）→ 定缺 → 从庄家起逆时针打牌。',
+    '<b>开局</b>：换三张（默认开启，可在「设置 → 好友约局」或规则模块关闭；同花色 3 张、幺鸡不参与，方向顺/逆/对家随机；手动选牌：上手在弹窗里点选 3 张，AI 座位自动推荐）→ 定缺 → 从庄家起逆时针打牌。',
     '<b>定缺</b>：从万/筒/条选 1 门为缺；必须打完缺牌才能打其他牌；缺一门才能胡。',
     '<b>出牌</b>：当前为点选/再点或牌钮出牌（暂未做拖动）；碰牌后不能马上打出刚碰的那张牌；癞子不允许打出。',
-    '<b>软 / 硬副露</b>：用癞子替代的叫软碰/软杠，不用癞子的叫硬碰/硬杠；无吃。软碰最多 1 张癞子（有 2 张本牌时不能用癞子）；软杠最多 2 张癞子（3 真 0 癞、2 真 1 癞、1 真 2 癞）；0 真 + 2/3 癞不允许；1 条不能当作自身牌参与碰/杠。操作优先级：胡 ＞ 硬杠 ＞ 硬碰 ＞ 软杠 ＞ 软碰；多人可软杠时本牌多者优先，本牌相同按出牌者逆时针顺序。',
-    '<b>提牌</b>：已用癞子参与碰/杠，手中又有该组真牌时，可把癞子提回手牌；当前由系统自动连续提牌，提牌时的抢胡窗口暂未实现。',
-    '<b>胡牌</b>：点炮、自摸、抢杠胡；允许一炮多响、多人抢杠；只能抢补杠的那张牌。先弃后胡不允许：没胡别人打出的牌，在自己下一次操作前不能再胡同一张或更小番的牌；加番可以胡。能胡必胡：手中只剩 1 张癞子，再摸到 1 张癞子时必须胡（引擎自摸自动和牌）。',
+    '<b>软 / 硬副露</b>：用癞子替代的叫软碰/软杠，不用癞子的叫硬碰/硬杠；无吃。软碰最多 1 张癞子（有 2 张本牌时不能用癞子）；软杠最多 2 张癞子（3 真 0 癞、2 真 1 癞、1 真 2 癞）；0 真 + 2/3 癞不允许；1 条不能当作自身牌参与碰/杠。操作优先级：胡 ＞ 硬杠 ＞ 硬碰 ＞ 软杠 ＞ 软碰；多人可软杠时本牌多者优先，本牌相同按出牌者逆时针顺序。结算终局手牌、实时解说与操作按钮统一标注 软碰 / 软杠 / 硬碰 / 硬杠（带幺鸡 = 软，不带 = 硬；暗杠仍显示暗杠）。',
+    '<b>提牌与抢胡</b>：已用癞子参与碰/杠，手中又有该组真牌时，把癞子提回手牌、真牌补进副露（自动连续提牌）。提牌完成后，若换进副露的真牌可被对手和牌，会进入“抢胡窗口”：对手可选 胡 / 过（可一炮多响），由提牌者付分，和牌记为 抢胡；有人抢胡则回滚被抢那一步及之后的提牌（该步恢复软副露，被抢的真牌不进提牌者手牌）。全部过则提牌维持，继续摸打。好友约局可关闭「提牌可抢胡」。',
+    '<b>胡牌</b>：点炮、自摸、抢杠胡、抢胡（提牌真牌被抢）；允许一炮多响、多人抢杠；只能抢补杠的那张牌。先弃后胡不允许：没胡别人打出的牌，在自己下一次操作前不能再胡同一张或更小番的牌；加番可以胡。能胡必胡：手中只剩 1 张癞子，再摸到 1 张癞子时必须胡（引擎自摸自动和牌）。抢胡窗口不强制能胡必胡，可胡可过。',
     '<b>结束</b>：3 个玩家胡牌或认输，或流局；已胡/认输玩家跳过所有打牌操作。',
     '<b>基本牌型</b>：平胡 0（至少 1 个顺子）、大对子 1、七对 2、清一色 2、清七对 3、龙七对 4、清大对 4、清龙七对 5；金钩钓按另加番 +1。',
-    '<b>另加番</b>：自摸、抢杠胡、根（每有 1 组四归一 +1；当前含杠与四张幺鸡）、杠上炮、无鸡（手牌没有癞子）、海底捞、海底炮、金钩钓各 +1；杠上花 +2；天胡（庄家起手 14 张胡牌）+3；地胡（闲家胡庄家打出的第 1 张牌且此前未吃碰杠）+3。',
+    '<b>另加番</b>：自摸、抢杠胡、抢胡、根（每有 1 组四归一 +1；当前含杠与四张幺鸡）、杠上炮、无鸡（手牌没有癞子）、海底捞、海底炮、金钩钓各 +1；杠上花 +2；天胡（庄家起手 14 张胡牌）+3；地胡（闲家胡庄家打出的第 1 张牌且此前未吃碰杠）+3。',
+    '<b>点杠花</b>：直杠（点杠）后补牌杠上花，默认按自摸结算（自摸 +1、杠上花 +2）；好友约局可选「点杠花当点炮」——只由点杠者付分，保留杠上花 +2、不计自摸 +1，番型记为 点杠花（当点炮）。暗杠 / 补杠后的杠上花仍按自摸。',
     '<b>算分</b>：总番数 = min(基本牌型番数 + 另加番, 当前封顶)；牌型番钱 = 底注 × 2^总番数（底注 1）。默认 6 番封顶；好友约局可选 5/6/7。',
     '<b>杠钱</b>：直杠 2 倍底注向点杠玩家收；补杠 1 倍向其他三家收；暗杠 2 倍向其他未胡且未认输的玩家收；被抢的杠不算杠钱。',
     '<b>四癞子钱</b>：手牌+副露累计拥有 4 张幺鸡时立即结算，其他三家各付 32 倍底注（每局一次）。',
     '<b>流局</b>：也计算杠钱与退杠钱；未听牌且未认输的玩家可退回自己支付过的杠钱（收多少退多少）。花猪=手牌仍持有定缺花色；花猪玩家只赔查花猪、不再赔查叫；查花猪按牌型番钱公式取当前封顶番数；查叫按未胡但已听牌玩家最大番与当前封顶取小。',
-    '<b>实现说明</b>：换三张当前由系统自动选牌（按最多花色、最低留牌价值取 3 张；方向随机）；提牌自动执行、无抢胡窗口；拖动出牌与好友约局的点杠花当自摸/当点炮等未做。'
+    '<b>好友约局</b>：夹江规则可选 点杠花当自摸（默认）/ 当点炮、提牌可抢胡（默认开）/ 不可抢胡；血战规则（2 人血战、刮风下雨、自摸加底、天地胡）仅血战生效；局数 4/8/16/32（立即生效）；单机音效由顶部「音效」开关控制；其余规则类选项下一局开始时生效。',
+    '<b>实现说明</b>：换三张已改为手动选牌（同花色、幺鸡不参与；AI 座位自动推荐）；提牌后提供抢胡窗口（可在好友约局关闭）；点杠花当自摸 / 当点炮已接入；拖动出牌仍未做。'
   ].join('<br>')
 }
   };
@@ -159,6 +165,9 @@ jiajiang: {
   var streaming = false;
   var stepping = false;
   var pendingDecision = null;     // { ev, resolve }
+  var huanPick = null;            // r19：手动换三张选牌状态 { ev, tiles, sel }
+  var matchDone = 0;              // r19：本场已打完局数（好友约局 · 局数）
+  var awaitingNextIsMatchOver = false; // r19：当前结果卡等待的是「再来一场」（本场已打完）
   var roundWins = [];             // v2.9：本局所有和牌快照（结算卡展示牌型贴图/番数）
   var roundFlows = [];            // v7.1：本局所有分数变动流水（和牌 / 杠钱 / 四癞子钱 / 查花猪 / 查大叫 / 退杠）
   var roundReview = { total: 0, best: 0, lost: 0, items: [] }; // v6.0：本局上手决策 vs AI 建议
@@ -176,6 +185,65 @@ jiajiang: {
   var replayState = null;
   var replayLastEv = null;
   var live = { active: false, variant: 'tuidaohu', count: 0, ws: null, queue: Promise.resolve(), state: null };
+
+  /* ----------------------------- r19：好友约局偏好（localStorage 持久化） ----------------------------- */
+  var FRIEND_KEY = 'quejing-friend-v1';
+  var FRIEND_DEFAULTS = {
+    matchTotal: 4,          // 本场局数：4 / 8 / 16 / 32
+    twoPlayers: false,      // 2 人血战（仅血战到底生效）
+    gangMoney: true,        // 血战：刮风下雨（杠钱）
+    selfDrawAddBase: false, // 血战：自摸加底
+    tiandiHu: false,        // 血战：天地胡
+    diangangHuaPao: false,  // 夹江：点杠花当点炮（false = 当自摸）
+    tiRob: true             // 夹江：提牌可抢胡
+  };
+  var friendPrefs = null;
+  function loadFriendPrefs() {
+    var raw = {};
+    try { raw = JSON.parse(lsGet(FRIEND_KEY, '{}')) || {}; } catch (e) { raw = {}; }
+    if (typeof raw !== 'object' || raw === null) raw = {};
+    var p = {};
+    p.matchTotal = [4, 8, 16, 32].indexOf(Number(raw.matchTotal)) >= 0 ? Number(raw.matchTotal) : FRIEND_DEFAULTS.matchTotal;
+    p.twoPlayers = raw.twoPlayers === true;
+    p.gangMoney = raw.gangMoney !== false;
+    p.selfDrawAddBase = raw.selfDrawAddBase === true;
+    p.tiandiHu = raw.tiandiHu === true;
+    p.diangangHuaPao = raw.diangangHuaPao === true;
+    p.tiRob = raw.tiRob !== false;
+    friendPrefs = p;
+    return p;
+  }
+  function saveFriendPrefs() {
+    try { lsSet(FRIEND_KEY, JSON.stringify(friendPrefs)); } catch (e) {}
+  }
+  loadFriendPrefs();
+
+  /* ----------------------------- r19：本场局数 / 再来一场 ----------------------------- */
+  function matchTotalNow() { return (friendPrefs && friendPrefs.matchTotal) || 4; }
+  function isMatchOver() { return matchDone >= matchTotalNow(); }
+  function matchProgressText() {
+    if (live.active) return '';
+    var total = matchTotalNow();
+    return ' · 本场 ' + Math.min(matchDone + 1, total) + '/' + total;
+  }
+  function matchOverText() { return '本场已打完 ' + matchDone + ' 局 · 点击「再来一场」开新一场'; }
+  function updateMatchUI() {
+    var over = isMatchOver();
+    var total = matchTotalNow();
+    if (els.nextBtn) {
+      els.nextBtn.textContent = over ? '再来一场' : '下一局';
+      els.nextBtn.title = over
+        ? ('本场已打完 ' + matchDone + ' 局 · 再来一场（N）')
+        : ('立即开始下一局（N）· 本场 ' + Math.min(matchDone + 1, total) + '/' + total + ' 局');
+    }
+    if (els.resNextBtn) els.resNextBtn.textContent = over ? '再来一场' : '立即下一局';
+    if (els.resultLayer && !els.resultLayer.hidden && over) els.resNext.textContent = matchOverText();
+  }
+  function refreshResultMatchText() {
+    if (!els.resultLayer || els.resultLayer.hidden) return;
+    if (isMatchOver()) { els.resNext.textContent = matchOverText(); return; }
+    if (awaitingNext) els.resNext.textContent = autoNext ? '下一局即将开始…' : '自动连播已关闭 · 等你点「下一局」';
+  }
 
   /* ----------------------------- 小工具 ----------------------------- */
   function windName(p) { return WIND[p] + '家'; }
@@ -197,6 +265,72 @@ jiajiang: {
   function roundText(st) { return WIND[st.roundWind] + ' ' + st.handNo + ' 局'; }
   function signed(n) { return n > 0 ? '+' + n : String(n); }
   function kindCount(arr, kind) { var n = 0; for (var i = 0; i < arr.length; i++) if (arr[i] === kind) n++; return n; }
+
+  /* ----------------------------- r19：2 人 / 软硬副露 / 换三张 公共小工具 ----------------------------- */
+  function stateIsTwoPlayers(st) { return !!(st && st.twoPlayers); }
+  function activeSeatCount(st) {
+    if (!st || !st.players) return 4;
+    var n = 0;
+    for (var p = 0; p < 4; p++) if (st.players[p] && !st.players[p].inactive) n++;
+    return n || 4;
+  }
+  function isInactiveSeat(st, p) { return !!(st && st.players && st.players[p] && st.players[p].inactive); }
+  function stateIsJiajiang(st) {
+    var v = (st && st.variant) ? st.variant : null;
+    if (!v) { try { v = stateVariant(st); } catch (e) { v = null; } }
+    return v === 'jiajiang';
+  }
+  // 换三张方向 / 目标：4 人顺时针=上家(offset 3)、逆时针=下家(offset 1)、对家(offset 2)；2 人两家对换。
+  function huanRelation(offset, twoPlayers) {
+    if (twoPlayers) return '对家互换';
+    if (offset === 3) return '上家';
+    if (offset === 1) return '下家';
+    return '对家';
+  }
+  function huanDirectionText(direction, twoPlayers) {
+    if (twoPlayers) return '对家互换（对方）';
+    if (direction === 'clockwise') return '顺时针（传给上家）';
+    if (direction === 'counterclockwise') return '逆时针（传给下家）';
+    return '对家';
+  }
+  function huanTargetSeat(player, offset, twoPlayers) {
+    if (twoPlayers) return player === 0 ? 1 : 0;
+    return (player + (offset == null ? 0 : offset)) % 4;
+  }
+  // 副露名称：带幺鸡 → 软碰 / 软杠；不带 → 硬碰 / 硬杠；暗杠仍显示暗杠。
+  function meldNameOf(md, isJ) {
+    if (!md) return '';
+    var tiles = md.tiles || [];
+    var soft = !!isJ && (md.fly === true || tiles.indexOf(9) >= 0);
+    if (md.type === 'gang') return md.an ? '暗杠' : (soft ? '软杠' : '硬杠');
+    return soft ? '软碰' : '硬碰';
+  }
+  function eventMeldName(ev, isJ) {
+    if (!ev) return '';
+    if (ev.type === 'gang' && ev.gangKind === 'an') return '暗杠';
+    var tiles = ev.tiles || [];
+    var soft = !!isJ && (ev.fly === true || tiles.indexOf(9) >= 0);
+    var isGang = ev.type === 'gang' || ev.claim === 'gang';
+    if (isGang) return soft ? '软杠' : '硬杠';
+    return soft ? '软碰' : '硬碰';
+  }
+  // 和牌来源后缀：点炮 / 抢杠 / 抢胡 / 点杠花（当点炮）
+  function winFromText(ev) {
+    if (!ev || ev.selfDraw || ev.from == null) return '';
+    var op = ev.operation || '';
+    if (/抢胡/.test(op)) return '（' + windName(ev.from) + ' 提牌被抢胡）';
+    if (/抢杠/.test(op)) return '（' + windName(ev.from) + ' 被抢杠）';
+    if (/点杠花/.test(op)) return '（' + windName(ev.from) + ' 点杠）';
+    return '（' + windName(ev.from) + ' 点炮）';
+  }
+  function winSourceSuffix(ev) {
+    if (!ev || ev.selfDraw || ev.from == null) return '';
+    var op = ev.operation || '';
+    if (/抢胡/.test(op)) return ' · ' + windName(ev.from) + ' 被抢胡';
+    if (/抢杠/.test(op)) return ' · ' + windName(ev.from) + ' 被抢杠';
+    if (/点杠花/.test(op)) return ' · ' + windName(ev.from) + ' 点杠';
+    return ' · ' + windName(ev.from) + '点炮';
+  }
 
   function toast(html, ms) {
     if (!els.toast) return;
@@ -249,9 +383,10 @@ jiajiang: {
       winCount: ev.winCount || 0, deltas: ev.deltas || []
     };
   }
-  // v7.1：每一手分数的“付款方 → 赢家”说明。自摸写出几家付、哪几家、每家多少；
-  // 点炮/抢杠写出放炮者；已和/认输家不付时直接标明，避免“本手 +4”看不懂。
-  function resultPayLineHtml(w) {
+  // v7.1：每一手分数的“收付方 → 赢家”说明。自摸写出几家付、哪几家、每家多少；
+  // 点炮/抢杠/抢胡写出放炮者；已和/认输家不付时直接标明，避免“本手 +4”看不懂。
+  // r19：标签“付款”→“收付”；“已和/认输家不付”仅在付款家数少于其他仍在局（非 inactive）家数时出现（2 人血战不误报）。
+  function resultPayLineHtml(w, st) {
     var deltas = (w.deltas && w.deltas.length === 4) ? w.deltas : null;
     if (!deltas) return '';
     var payers = [];
@@ -260,8 +395,18 @@ jiajiang: {
     }
     var gain = deltas[w.player] || 0;
     if (!payers.length) {
-      if (gain > 0) return '<div class="win-recap-pay"><span class="pay-k">付款</span>无其他玩家付款 · 本手 <b>' + signed(gain) + '</b> 分</div>';
+      if (gain > 0) return '<div class="win-recap-pay"><span class="pay-k">收付</span>无其他玩家付分 · 本手 <b>' + signed(gain) + '</b> 分</div>';
       return '';
+    }
+    // 其他仍在局（非 inactive）玩家数：4 人=3；2 人血战=1。只有付款家数少于它时才提示“已和/认输家不付”。
+    var others = 3;
+    if (st && st.players) {
+      others = 0;
+      for (var oq = 0; oq < 4; oq++) {
+        var oqpl = st.players[oq];
+        if (!oqpl || oq === w.player || oqpl.inactive) continue;
+        others++;
+      }
     }
     var each = payers[0].amt, same = true;
     for (var i = 1; i < payers.length; i++) if (payers[i].amt !== each) same = false;
@@ -272,14 +417,15 @@ jiajiang: {
         ? ('每家 <b>' + each + '</b> 分')
         : (payers.map(function (x) { return windName(x.p) + ' <b>' + x.amt + '</b>'; }).join('、') + ' 分');
       detail = '自摸 · <b>' + payers.length + '</b> 家付（' + names + '）· ' + detail +
-        (payers.length < 3 ? ' · 已和/认输家不付' : '');
+        (payers.length < others ? ' · 已和/认输家不付' : '');
     } else {
-      var op = /抢杠/.test(w.operation || '') ? '抢杠' : '点炮';
+      var wop = w.operation || '';
+      var op = /抢胡/.test(wop) ? '抢胡' : (/抢杠/.test(wop) ? '抢杠' : (/点杠花/.test(wop) ? '点杠花（当点炮）' : '点炮'));
       detail = payers.length === 1
         ? (op + ' · ' + windName(payers[0].p) + ' 付 <b>' + payers[0].amt + '</b> 分')
         : (op + ' · ' + payers.map(function (x) { return windName(x.p) + ' <b>' + x.amt + '</b>'; }).join('、') + ' 分');
     }
-    return '<div class="win-recap-pay"><span class="pay-k">付款</span>' + detail +
+    return '<div class="win-recap-pay"><span class="pay-k">收付</span>' + detail +
       ' <span class="pay-total">→ 本手 <b>' + signed(gain) + '</b> 分</span></div>';
   }
   function resultWinRecapHtml(wins, st, variant) {
@@ -311,11 +457,11 @@ jiajiang: {
         if (w.rawFan != null && w.rawFan > fanNum) fanTxt += '（原始 ' + w.rawFan + ' 番，封顶 ' + fanNum + ' 番）';
       }
       var dv = (w.deltas && w.deltas.length > w.player) ? w.deltas[w.player] : null;
-      var fromTxt = (!w.selfDraw && w.from != null) ? '（' + windName(w.from) + ' 点炮）' : '';
+      var fromTxt = (!w.selfDraw && w.from != null) ? winFromText(w) : '';
       var noteTxt = '';
       if (w.xiqian) noteTxt += '<div class="win-recap-note">3/4 鸡喜钱：其余每家 +' + w.xiqian.perPlayer + ' 分（提前和牌的也要给）</div>';
       if (w.scoreCap) noteTxt += '<div class="win-recap-note">自由桌：单次胡牌得分 ≤ 当前分数 ' + w.scoreCap.before + ' → 本手按 ' + w.scoreCap.to + ' 分/家 计（原 ' + w.points + ' 分/家）</div>';
-      var payTxt = resultPayLineHtml(w);
+      var payTxt = resultPayLineHtml(w, st);
       html += '<div class="win-recap">' +
         '<div class="win-recap-h">' +
           '<span class="win-recap-who">' + windName(w.player) + ' ' + (w.operation || (w.selfDraw ? '自摸' : '胡牌')) + '</span>' +
@@ -337,12 +483,14 @@ jiajiang: {
   function resultHandsHtml(st, variant, settleEv) {
     if (!st || !st.players) return '';
     var isJ = variant === 'jiajiang';
+    var twoP = activeSeatCount(st) === 2;
     var winCounts = [0, 0, 0, 0];
     (roundWins || []).forEach(function (w) { winCounts[w.player] = (winCounts[w.player] || 0) + 1; });
-    var html = '<div class="res-section-h"><span>四家终局手牌</span><small>已和 · 听牌 · 花猪 · 未听，一眼看清</small></div><div class="res-hands-grid">';
+    var html = '<div class="res-section-h"><span>' + (twoP ? '两家终局手牌' : '四家终局手牌') + '</span><small>' +
+      (twoP ? '2 人血战 · 已和 · 听牌 · 花猪 · 未听' : '已和 · 听牌 · 花猪 · 未听，一眼看清') + '</small></div><div class="res-hands-grid">';
     for (var p = 0; p < 4; p++) {
       var pl = st.players[p];
-      if (!pl) continue;
+      if (!pl || pl.inactive) continue;
       var hand = (pl.hand || []).slice().sort(function (a, b) { return a - b; });
       var melds = pl.melds || [];
       var wonN = winCounts[p] || (pl.winCount || 0);
@@ -370,7 +518,7 @@ jiajiang: {
       melds.forEach(function (md) {
         var arr = (md.tiles || []).slice().sort(function (a, b) { return a - b; });
         meldHtml += '<div class="hand-meld"><span class="hand-meld-k">' +
-          (md.type === 'gang' ? (md.an ? '暗杠' : '杠') : '碰') + (md.fly ? '·软' : '') + '</span>' +
+          meldNameOf(md, isJ) + '</span>' +
           arr.map(function (k) {
             var wild = isJ && k === 9;
             return mjTileHtml({ k: k, wild: wild, tag: wild ? '鸡' : '' });
@@ -387,7 +535,7 @@ jiajiang: {
 
   // 分数对账：把本局每次和牌 / 杠钱 / 四癞子钱 / 查花猪 / 查大叫 / 退杠按玩家汇总。
   // 与「整局总分变化」相加结果必须一致；如记录缺失（实时接入等）以“其他”兜底并保持可核对。
-  function resultLedgerHtml(totalDeltas) {
+  function resultLedgerHtml(totalDeltas, st) {
     if (!roundFlows || !roundFlows.length) return '';
     var cats = [
       { key: 'win', label: '和牌' },
@@ -404,8 +552,10 @@ jiajiang: {
       if (!f || !f.deltas) return;
       for (var i = 0; i < 4; i++) flowSum[i] += (f.deltas[i] || 0);
     });
-    var html = '<div class="res-section-h"><span>分数构成</span><small>每一分从哪里来、到哪里去（按玩家合计）</small></div><div class="res-ledger">';
+    var twoP = st && activeSeatCount(st) === 2;
+    var html = '<div class="res-section-h"><span>分数构成</span><small>每一分从哪里来、到哪里去（按' + (twoP ? '在局两家' : '玩家') + '合计）</small></div><div class="res-ledger">';
     for (var p = 0; p < 4; p++) {
+      if (st && isInactiveSeat(st, p)) continue;
       var parts = [];
       for (var ci = 0; ci < cats.length; ci++) {
         var net = 0;
@@ -430,6 +580,7 @@ jiajiang: {
   // 记录本局所有会改变分数的流水（供结算卡“分数构成”对账）。
   function recordRoundFlows(ev, st) {
     if (!ev) return;
+    var isJ = stateIsJiajiang(st);
     function pushFlow(kind, label, deltas) {
       if (!deltas || !deltas.length) return;
       var any = false;
@@ -444,10 +595,10 @@ jiajiang: {
       pushFlow('win', windName(ev.player) + ' ' + (ev.operation || (ev.selfDraw ? '自摸' : '点炮')) + ' 和 ' +
         (MJEngine.KIND_NAMES[ev.tile] || '—'), ev.deltas);
     } else if (ev.type === 'claim' && ev.claim === 'gang') {
-      pushFlow('gang', windName(ev.player) + ' 直杠 ' + (MJEngine.KIND_NAMES[ev.tile] || '—') +
+      pushFlow('gang', windName(ev.player) + ' ' + eventMeldName(ev, isJ) + ' ' + (MJEngine.KIND_NAMES[ev.tile] || '—') +
         '（' + windName(ev.from) + ' 放杠）', ev.deltas);
     } else if (ev.type === 'gang') {
-      pushFlow('gang', windName(ev.player) + ' ' + (ev.gangKind === 'an' ? '暗杠' : '补杠') + ' ' +
+      pushFlow('gang', windName(ev.player) + ' ' + eventMeldName(ev, isJ) + ' ' +
         (MJEngine.KIND_NAMES[ev.tile] || '—'), ev.deltas);
     } else if (ev.type === 'settle') {
       (ev.items || []).forEach(function (it) {
@@ -494,7 +645,9 @@ jiajiang: {
     els.playerRows.innerHTML = html;
     Array.prototype.forEach.call(els.playerRows.querySelectorAll('.prow'), function (row) {
       row.addEventListener('click', function () {
-        flyToSeat(+row.getAttribute('data-seat'));
+        var seat = +row.getAttribute('data-seat');
+        if (isInactiveSeat(game && game.state, seat)) { toast('2 人血战：' + windName(seat) + '座位空置'); return; }
+        flyToSeat(seat);
       });
     });
   }
@@ -593,9 +746,10 @@ jiajiang: {
 
   /* ----------------------------- 顶部状态 ----------------------------- */
   function updateTopbar(st, ended, variant) {
-    els.variantLabel.textContent = variantMeta(variant).label;
+    els.variantLabel.textContent = variantMeta(variant).label + (stateIsTwoPlayers(st) ? ' · 2人' : '');
     els.roundLabel.textContent = roundText(st);
     if (ended || st.phase === 'ended') els.turnLabel.textContent = '本局结束';
+    else if (st.phase === 'huan') els.turnLabel.textContent = '换三张中';
     else if (st.phase === 'dingque') els.turnLabel.textContent = '定缺中';
     else els.turnLabel.textContent = windName(st.turn) + ' 行牌';
     els.wallLabel.textContent = String(st.wallCount);
@@ -606,6 +760,20 @@ jiajiang: {
     var row = els.playerRows.querySelector('.prow[data-seat="' + p + '"]');
     if (!row) return;
     var pl = st.players[p];
+    // r19：2 人血战 inactive 座位显示「空位」并隐藏其分析
+    if (pl && pl.inactive) {
+      row.classList.add('inactive');
+      row.classList.remove('active', 'tenpai', 'win', 'dark');
+      var iDealer = row.querySelector('.dealer'); if (iDealer) iDealer.hidden = true;
+      var iDq = row.querySelector('.dq-chip'); if (iDq) { iDq.hidden = true; iDq.textContent = ''; }
+      var iB = row.querySelector('.pstat b'), iI = row.querySelector('.pstat i'), iS = row.querySelector('.pscore');
+      if (iB) iB.textContent = '空位';
+      if (iI) iI.textContent = '';
+      if (iS) { iS.textContent = '—'; iS.className = 'pscore'; }
+      row.title = '2 人血战：此座位空置';
+      return;
+    }
+    row.classList.remove('inactive');
     var dealerEl = row.querySelector('.dealer');
     if (dealerEl) dealerEl.hidden = (p !== st.dealer);
     // 每家定缺哪一门：长期标记（定缺选定后一直显示，直到下一局重置）
@@ -650,6 +818,7 @@ jiajiang: {
     }
 
     if (st.phase === 'dingque') { b.textContent = '定缺'; return; }
+    if (st.phase === 'huan') { b.textContent = '换三张'; return; }
 
     if (isSichuan(variant) && hasSichuanWon(pl)) {
       if (variant !== 'xueliu' || st.turn !== p) {
@@ -702,7 +871,13 @@ jiajiang: {
     if (st.phase === 'dingque') {
       els.advice.classList.add('waiting');
       els.adviceTile.textContent = '定缺中…';
-      els.adviceSub.textContent = '四家各选一门要缺的花色';
+      els.adviceSub.textContent = (stateIsTwoPlayers(st) ? '两家' : '四家') + '各选一门要缺的花色';
+      return;
+    }
+    if (st.phase === 'huan') {
+      els.advice.classList.add('waiting');
+      els.adviceTile.textContent = '换三张…';
+      els.adviceSub.textContent = '手动选 3 张换出（同花色 / 任意花色）';
       return;
     }
 
@@ -761,6 +936,9 @@ jiajiang: {
         : '本局已结束。可以点「复盘」逐手回看，或点「下一局」继续。';
     } else if (st.phase === 'dingque') {
       txt = '四川麻将先定缺：选一门作为缺门，之后必须先打光这门牌。缺门牌不能碰/杠，和牌时不能带缺门牌。';
+    } else if (st.phase === 'huan') {
+      txt = '换三张：手动点选 3 张换出（' + (variant === 'xueliu' ? '任意花色，可跨花色' : (variant === 'jiajiang' ? '同花色，幺鸡不参与' : '同花色')) +
+        '）；确认后' + (stateIsTwoPlayers(st) ? '两家' : '四家') + '手牌同时交换，再进入定缺。';
     } else if (isSichuan(variant)) {
       if (info && info.rec && info.rec.discard != null) {
         if (info.missing > 0) {
@@ -772,7 +950,7 @@ jiajiang: {
           if (variant === 'xueliu' && st.players[p] && st.players[p].won) txt += ' 血流成河：已经和过牌，还能继续和。';
         }
       } else {
-        txt = '等待对手行动：看牌河与副露判断安全牌。点任意手牌可看未现张数、和牌概率与 AI 为什么这样打。' + (variant === 'jiajiang' ? ' 夹江幺鸡：1 条是癞子（万能），可软碰/软杠、不能打出；软碰最多 1 癞、软杠最多 2 癞；默认 6 番封顶、四癞子钱 32 倍即时。' : '');
+        txt = '等待对手行动：看牌河与副露判断安全牌。点任意手牌可看未现张数、和牌概率与 AI 为什么这样打。' + (variant === 'jiajiang' ? ' 夹江幺鸡：1 条是癞子（万能），可软碰/软杠、不能打出；软碰最多 1 癞、软杠最多 2 癞；默认 6 番封顶、四癞子钱 32 倍即时；提牌换出的真牌可被抢胡（弹 胡/过 窗口）。' : '');
       }
 if (variant === 'jiajiang' && info && info.rec) txt += ' 幺鸡可当任意牌（只作听用，不另加鸡番）。';
     } else {
@@ -800,6 +978,7 @@ if (variant === 'jiajiang' && info && info.rec) txt += ' 幺鸡可当任意牌�
     if (!streaming) return;
     var html = '';
     for (var p = 0; p < 4; p++) {
+      if (isInactiveSeat(st, p)) continue;
       var sc = (st.players[p] && st.players[p].score) || 0;
       html += '<span class="score-pill ' + (sc > 0 ? 'pos' : sc < 0 ? 'neg' : '') + '">' + WIND[p] + '<b>' + signed(sc) + '</b></span>';
     }
@@ -819,9 +998,10 @@ if (variant === 'jiajiang' && info && info.rec) txt += ' 幺鸡可当任意牌�
     if (!st) return null;
     var ended = isEnded(st, lastEvent, variant);
     var analyses = [null, null, null, null];
-    if (st.phase !== 'dingque') {
+    if (st.phase !== 'dingque' && st.phase !== 'huan') {
       for (var p = 0; p < 4; p++) {
         if (ended) continue;
+        if (isInactiveSeat(st, p)) continue;
         var hidden = !godView && !replay.active && p !== 0 && !(isSichuan(variant) && hasSichuanWon(st.players[p]));
         if (hidden) continue;
         try { analyses[p] = analyzeSeat(st, p, variant); } catch (e) { console.error(e); }
@@ -1003,7 +1183,7 @@ if (variant === 'jiajiang' && info && info.rec) txt += ' 幺鸡可当任意牌�
     var active = 4;
     if (isSichuan(variant) && variant !== 'xueliu') {
       active = 0;
-      for (var q = 0; q < 4; q++) if (!hasSichuanWon(st.players[q])) active++;
+      for (var q = 0; q < 4; q++) if (!hasSichuanWon(st.players[q]) && !(st.players[q] && st.players[q].inactive)) active++;
       active = Math.max(1, active);
     }
     var turns = Math.max(0, Math.round((st.wallCount || 0) / active));
@@ -1942,7 +2122,7 @@ if (melds && melds.length) {
   /* ----------------------------- 碰 / 杠 / 胡（点炮） / 吃 / 过 的 AI 建议 ----------------------------- */
   function claimActLabel(a) {
     a = a || {};
-    if (a.claim === 'win') return '胡';
+    if (a.claim === 'win') return a.tiRob ? '抢胡' : '胡';
     if (a.claim === 'gang') return '杠';
     if (a.claim === 'peng') return '碰';
     if (a.claim === 'chi') return '吃 ' + (a.tiles || []).map(function (k) { return MJEngine.KIND_NAMES[k]; }).join('');
@@ -1972,8 +2152,12 @@ if (melds && melds.length) {
     var variant = currentVariant, isSz = isSichuan(variant), opt = ev.options || {};
     var pl = st.players[q], mc = pl.melds.length, rec = ev.recommendAction || { type: 'claim', claim: 'pass' };
     var handTileCount = 0; pl.hand.forEach(function (k) { if (k === tile) handTileCount++; });
-    var flyGang = isSz && variant === 'jiajiang' && handTileCount < 3;
-    var flyPeng = isSz && variant === 'jiajiang' && handTileCount < 2;
+    // r19：提牌抢胡窗口 + 软/硬副露标签（优先用引擎 options.gangFly / pengFly）
+    var tiRob = !!(ev.tiRob || opt.tiRob);
+    var flyGang = opt.gangFly != null ? !!opt.gangFly : (isSz && variant === 'jiajiang' && handTileCount < 3);
+    var flyPeng = opt.pengFly != null ? !!opt.pengFly : (isSz && variant === 'jiajiang' && handTileCount < 2);
+    var gangL = flyGang ? '软杠' : '硬杠';
+    var pengL = flyPeng ? '软碰' : '硬碰';
     var before = null, ctx = null;
     try {
       if (isSz) before = MJSichuan.analyzeState(st, q);
@@ -2065,9 +2249,9 @@ if (melds && melds.length) {
       return m.shanten < before.shanten || (m.shanten === before.shanten && (m.ukeireCount || 0) >= (before.ukeireCount || 0));
     }
     var avail = [];
-    if (opt.canWin) avail.push('胡');
-    if (opt.canGang) avail.push('杠');
-    if (opt.canPeng) avail.push('碰');
+    if (opt.canWin) avail.push(tiRob ? '抢胡' : '胡');
+    if (!tiRob && opt.canGang) avail.push(gangL);
+    if (!tiRob && opt.canPeng) avail.push(pengL);
     if (opt.chi && opt.chi.length) avail.push('吃 ×' + opt.chi.length);
     avail.push('过');
     var rows = '';
@@ -2080,34 +2264,41 @@ if (melds && melds.length) {
         '<span class="claim-pick">点此选择 ›</span></div><div class="claim-row-m">' + detail + '</div></div>';
     }
     if (opt.canWin) {
-      var hd = '直接和牌（点炮）' + (huSc ? ' · ' + patChipsHtml(huSc) : '') + '<br><span class="claim-pass-hint">AI 策略：能胡必胡，把确定的和牌拿到手；自摸/杠开/海底等操作倍数另算。</span>';
-      addRow({ type: 'claim', claim: 'win' }, '胡（' + tileHtml(tile) + ' 点炮）', hd);
+      var hd = (tiRob ? '抢胡：提牌换出的真牌正好可和，直接和牌（由提牌者付分）' : '直接和牌（点炮）') + (huSc ? ' · ' + patChipsHtml(huSc) : '') +
+        '<br><span class="claim-pass-hint">' + (tiRob ? '抢胡窗口不强制能胡必胡：可胡可过；过牌后仍按先弃后胡记录。' : 'AI 策略：能胡必胡，把确定的和牌拿到手；自摸/杠开/海底等操作倍数另算。') + '</span>';
+      addRow({ type: 'claim', claim: 'win' }, '胡（' + tileHtml(tile) + (tiRob ? ' 抢胡' : ' 点炮') + '）', hd);
     }
     if (opt.canGang) {
       var gm = planMetric('gang');
       var gd;
       if (isSz) {
-        gd = (flyGang ? '<b>软杠</b>（幺鸡补足）：' : '明杠：') + '杠后补一张再打；直杠由点杠者出 2 倍底分（2 分）；夹江幺鸡：软杠要用幺鸡补足，AI 会先评估——向听 / 进张更优才建议软杠，否则保留幺鸡。' +
+        gd = '<b>' + gangL + '</b>' + (flyGang ? '（幺鸡补足）' : '') + '：杠后补一张再打；直杠由点杠者出 2 倍底分（2 分）；' +
+          (variant === 'jiajiang'
+            ? '夹江幺鸡：软杠要用幺鸡补足，AI 会先评估——向听 / 进张更优才建议软杠，否则保留幺鸡。'
+            : '四川血战 / 血流：直杠向点杠者收杠钱（好友约局关闭刮风下雨时不计杠钱）。') +
           (gm ? ' 估算：' + claimMetricText(gm) : '') + '<br><span class="claim-pass-hint">杠后需补一张牌，向听会随补牌变化；此处不硬算一个固定数字。</span>';
       } else {
         gd = (gm ? '杠后（补牌前结构）：' + claimMetricText(gm) : '杠后需要补一张再打。') +
           '<br>当前：' + claimMetricText(before) + '。' +
           (gm && betterThanBefore(gm) ? '<span class="claim-pass-hint">向听/进张不劣于当前，AI 会考虑杠。</span>' : '<span class="claim-warn">不满足「不劣于当前」门槛或没有可接受方案 → AI 不建议杠。</span>');
       }
-      addRow({ type: 'claim', claim: 'gang' }, '杠（' + (flyGang ? '软杠' : '明杠') + ' ' + tileHtml(tile) + '）', gd);
+      addRow({ type: 'claim', claim: 'gang' }, gangL + '（' + tileHtml(tile) + '）', gd);
     }
     if (opt.canPeng) {
       var pm = planMetric('peng');
       var pd2;
       if (isSz) {
         pd2 = (pm ? '碰后最优：' + claimMetricText(pm) + (pm.discard != null ? ' · 打 ' + tileHtml(pm.discard) : '') : '碰后分析失败 / 不划算') +
-          '<br>当前：' + claimMetricText(before) + '。<span class="claim-pass-hint">碰后要打一张；夹江幺鸡：硬杠 > 硬碰 > 软杠 > 软碰；软碰最多 1 癞、软杠最多 2 癞；AI 一次最多用 1 张癞子，需要 2 张癞子的软杠只供你手动选择。</span>';
+          '<br>当前：' + claimMetricText(before) + '。<span class="claim-pass-hint">' +
+          (variant === 'jiajiang'
+            ? '碰后要打一张；夹江幺鸡：硬杠 > 硬碰 > 软杠 > 软碰；软碰最多 1 癞、软杠最多 2 癞；AI 一次最多用 1 张癞子，需要 2 张癞子的软杠只供你手动选择。'
+            : '碰后要打一张；四川血战 / 血流无吃，AI 按向听 / 进张决定是否碰；碰后不能马上打出刚碰的那张牌。') + '</span>';
       } else {
         pd2 = (pm ? '碰后：' + claimMetricText(pm) + (pm.discard != null ? ' · 建议打 ' + tileHtml(pm.discard) : '') : '碰后无方案') +
           '<br>当前：' + claimMetricText(before) + '。' +
           (pm && betterThanBefore(pm) ? '' : '<span class="claim-warn">AI 的「不劣于当前」门槛未过：向听更高，或同向听但进张更少 → 不建议碰。</span>');
       }
-      addRow({ type: 'claim', claim: 'peng' }, '碰（' + (flyPeng ? '软碰' : '') + ' ' + tileHtml(tile) + '）', pd2);
+      addRow({ type: 'claim', claim: 'peng' }, pengL + '（' + tileHtml(tile) + '）', pd2);
     }
     if (opt.chi && opt.chi.length) {
       opt.chi.forEach(function (tiles) {
@@ -2119,17 +2310,29 @@ if (melds && melds.length) {
         addRow({ type: 'claim', claim: 'chi', tiles: tiles }, label, cd);
       });
     }
-    addRow({ type: 'claim', claim: 'pass' }, '过（不操作）',
-      '保持当前：' + claimMetricText(before) + (before && before.waits && before.waits.length ? ' · 听 ' + before.waits.map(function (k) { return tileHtml(k); }).join(' ') : '') +
-      '<br><span class="claim-pass-hint">不副露：保留门清 / 摸牌机会与牌型变化；对手继续，轮到你再摸打。</span>');
+    if (tiRob) {
+      addRow({ type: 'claim', claim: 'pass' }, '过（不抢胡）',
+        '放弃抢胡：提牌维持已执行，轮到你正常摸牌打牌。' +
+        '<br><span class="claim-pass-hint">不抢胡不会强制能胡必胡；过牌后按先弃后胡记录（后续不能胡同张或更小番，加番可胡）。</span>');
+    } else {
+      addRow({ type: 'claim', claim: 'pass' }, '过（不操作）',
+        '保持当前：' + claimMetricText(before) + (before && before.waits && before.waits.length ? ' · 听 ' + before.waits.map(function (k) { return tileHtml(k); }).join(' ') : '') +
+        '<br><span class="claim-pass-hint">不副露：保留门清 / 摸牌机会与牌型变化；对手继续，轮到你再摸打。</span>');
+    }
     // AI 建议理由
-    var recLabel = claimActLabel(rec), reason = '';
+    var recLabel = (tiRob && rec.claim === 'win') ? '抢胡' : claimActLabel(rec), reason = '';
     if (rec.claim === 'win') {
-      reason = '能胡必胡：' + windName(from) + ' 打出的 ' + tileHtml(tile) + ' 正好点炮，直接和牌' + (huSc ? '（<b>' + scoreSummaryText(huSc) + '</b>）' : '') + '。把确定的和牌拿到手，比碰/杠后再搏更稳。';
+      reason = tiRob
+        ? ('抢胡窗口：' + windName(from) + ' 提牌换出的 ' + tileHtml(tile) + ' 正好可抢胡，' + (huSc ? '（<b>' + scoreSummaryText(huSc) + '</b>）' : '') + 'AI 建议直接和牌；也可以点「过」放弃抢胡。')
+        : ('能胡必胡：' + windName(from) + ' 打出的 ' + tileHtml(tile) + ' 正好点炮，直接和牌' + (huSc ? '（<b>' + scoreSummaryText(huSc) + '</b>）' : '') + '。把确定的和牌拿到手，比碰/杠后再搏更稳。');
     } else if (isSz) {
-      reason = '四川 / 夹江幺鸡 AI 的响应优先级：<b>能胡必胡 → 硬杠 > 硬碰 > 软杠 > 软碰</b>；软副露须过局势评估，且 <b>AI 一次最多用 1 张癞子</b>（需要 2 张癞子的软杠不会由 AI 执行/推荐）。按这个规则，当前建议 <b>' + recLabel + '</b>。';
+      if (variant === 'jiajiang') {
+        reason = '四川 / 夹江幺鸡 AI 的响应优先级：<b>能胡必胡 → 硬杠 > 硬碰 > 软杠 > 软碰</b>；软副露须过局势评估，且 <b>AI 一次最多用 1 张癞子</b>（需要 2 张癞子的软杠不会由 AI 执行/推荐）。按这个规则，当前建议 <b>' + recLabel + '</b>。';
+      } else {
+        reason = '四川' + (variant === 'xuezhan' ? '血战' : '血流') + ' AI 的响应优先级：<b>能胡必胡 → 杠 > 碰 > 过</b>；AI 按向听 / 进张与番数潜力评估是否碰杠。按这个规则，当前建议 <b>' + recLabel + '</b>。';
+      }
       if (rec.claim === 'peng' && pm) reason += ' 对比：碰后 ' + claimMetricText(pm) + '；当前 ' + claimMetricText(before) + '。';
-      if (rec.claim === 'pass') reason += ' 当前没有可用的 杠 / 碰（或更高优先级的硬碰/硬杠让给了别家）。';
+      if (rec.claim === 'pass' && !tiRob) reason += ' 当前没有可用的 杠 / 碰，或副露后不如保持现状。';
     } else {
       if (rec.claim === 'pass') {
         reason = 'AI 评估后建议 <b>过</b>：碰 / 杠 / 吃 要么没有可选方案，要么副露后向听或进张不如现在（当前 ' + claimMetricText(before) + '）。不副露保留门清、牌型变化与下一次摸牌。';
@@ -2141,13 +2344,17 @@ if (melds && melds.length) {
       }
     }
     var h = '';
-    h += '<div class="shp-sec"><div class="shp-h">① 局面 <span class="shp-sub">' + windName(from) + ' 打出 ' + tileHtml(tile) + ' · 你是 ' + windName(q) + ' · 手牌 ' + pl.hand.length + ' 张' + (mc ? ' + ' + mc + ' 副露' : '') + '</span></div>' +
+    h += '<div class="shp-sec"><div class="shp-h">① 局面 <span class="shp-sub">' + windName(from) + (tiRob ? ' 提牌 ' : ' 打出 ') + tileHtml(tile) + (tiRob ? '（可抢胡）' : '') + ' · 你是 ' + windName(q) + ' · 手牌 ' + pl.hand.length + ' 张' + (mc ? ' + ' + mc + ' 副露' : '') + '</span></div>' +
       '<div class="shp-p">可选：' + avail.join(' / ') + ' · 当前 <b>' + claimMetricText(before) + '</b></div></div>';
     h += '<div class="shp-sec claim-ai-box"><div class="claim-ai-k">AI 建议 · 最优解</div><div class="claim-ai-v">' + recLabel + '</div><div class="claim-ai-r">' + reason + '</div>' +
-      '<span class="claim-ai-note">AI 按难度综合向听 / 进张 / 番数潜力与放铳风险（只用副露、牌河、定缺等公开信息，不读对手暗手）。<b>AI 一次副露最多用 1 张癞子</b>：需要 2 张癞子的软杠不会由 AI 执行/推荐；人类仍可按规则手动选择。仅供参考。</span></div>';
+      '<span class="claim-ai-note">' + (tiRob
+        ? '抢胡窗口：只可 胡 / 过，不强制能胡必胡；过牌后按先弃后胡记录。点任意一行直接选择。'
+        : (variant === 'jiajiang'
+          ? 'AI 按难度综合向听 / 进张 / 番数潜力与放铳风险（只用副露、牌河、定缺等公开信息，不读对手暗手）。<b>AI 一次副露最多用 1 张癞子</b>：需要 2 张癞子的软杠不会由 AI 执行/推荐；人类仍可按规则手动选择。仅供参考。'
+          : 'AI 按难度综合向听 / 进张 / 番数潜力与放铳风险（只用副露、牌河、定缺等公开信息，不读对手暗手）。仅供参考。')) + '</span></div>';
     h += '<div class="shp-sec"><div class="shp-h">② 各选项对比 <span class="shp-sub">亮金 = AI 推荐；点任意一行直接选择 / 执行</span></div><div class="claim-rows">' + rows + '</div></div>';
-    els.shapeKicker.textContent = '碰 / 杠 / 胡 / 过 · AI 建议对比';
-    els.shapeTitle.innerHTML = '这一步怎么走？ · ' + windName(q) + ' · ' + windName(from) + ' 打出 ' + tileHtml(tile);
+    els.shapeKicker.textContent = tiRob ? '提牌 · 可抢胡 · 胡 / 过对比' : '碰 / 杠 / 胡 / 过 · AI 建议对比';
+    els.shapeTitle.innerHTML = '这一步怎么走？ · ' + windName(q) + ' · ' + windName(from) + (tiRob ? ' 提牌 ' : ' 打出 ') + tileHtml(tile);
     els.shapeBody.innerHTML = h;
     els.shapeModal.hidden = false;
     scheduleShapeFit();
@@ -2172,12 +2379,15 @@ if (melds && melds.length) {
     requestAnimationFrame(function () { els.feed.scrollTop = els.feed.scrollHeight; });
   }
 
-  function addRoundSeparator(deal) {
-    addFeed('info', '—  ' + WIND[deal.roundWind] + deal.handNo + ' 局 · ' + windName(deal.dealer) + '坐庄  —');
+  function addRoundSeparator(deal, matchInfo) {
+    var extra = '';
+    if (matchInfo && matchInfo.total) extra = ' · 本场 ' + matchInfo.no + '/' + matchInfo.total + ' 局';
+    addFeed('info', '—  ' + WIND[deal.roundWind] + deal.handNo + ' 局 · ' + windName(deal.dealer) + '坐庄' + extra + '  —');
   }
 
   function logEvent(ev, st) {
     var html = '';
+    var isJ = stateIsJiajiang(st);
     switch (ev.type) {
       case 'dingque':
         html = whoHtml(ev.player) + ' 定缺 <b>' + (SUITS[ev.suit] || '?') + '</b>';
@@ -2194,7 +2404,7 @@ if (melds && melds.length) {
         addFeed('discard', html);
         break;
       case 'gang':
-        html = whoHtml(ev.player) + ' ' + (ev.gangKind === 'an' ? '暗杠 ' : '补杠 ') + tileHtml(ev.tile);
+        html = whoHtml(ev.player) + ' ' + eventMeldName(ev, isJ) + ' ' + tileHtml(ev.tile);
         if (ev.gangPay && ev.gangPay.length) {
           html += ' · 杠分 ' + ev.gangPay.map(function (x) { return windName(x.from) + ' −' + x.points; }).join('、');
         }
@@ -2202,8 +2412,9 @@ if (melds && melds.length) {
         addFeed('claim', html);
         break;
       case 'claim':
-        html = whoHtml(ev.player) + ' ' + (ev.fly ? (ev.claim === 'gang' ? '软杠 ' : '软碰 ') : (ev.claim === 'gang' ? '直杠 ' : '硬碰 ')) + tileHtml(ev.tile);
-        if (ev.fly) html += '（幺鸡补足）';
+        var claimSoft = isJ && (ev.fly === true || (ev.tiles || []).indexOf(9) >= 0);
+        html = whoHtml(ev.player) + ' ' + eventMeldName(ev, isJ) + ' ' + tileHtml(ev.tile);
+        if (claimSoft) html += '（幺鸡补足）';
         if (ev.ti) html += ' · 提牌 ×' + ev.ti.count;
         if (ev.gangBonus && ev.gangBonus.points) {
           html += ' · 刮风 +' + ev.gangBonus.points + '（放杠：' + windName(ev.gangBonus.from) + '）';
@@ -2216,7 +2427,7 @@ if (melds && melds.length) {
         var paidW = ev.paidPoints != null ? ev.paidPoints : ev.points;
         html = whoHtml(ev.player) + ' ' + (ev.operation || (ev.selfDraw ? '自摸' : '胡牌')) + ' ' + tileHtml(ev.tile) +
           ' · ' + pats + ' · ' + scoreSummaryText(ev) + (paidW != null ? ' · ' + paidW + ' 分/家' : '');
-        if (!ev.selfDraw && ev.from != null) html += '（' + windName(ev.from) + '点炮）';
+        if (!ev.selfDraw && ev.from != null) html += winFromText(ev);
         if (ev.xiqian) html += ' · ' + ev.xiqian.chickens + ' 鸡喜钱 +' + ev.xiqian.perPlayer + '/家';
         if (ev.scoreCap) html += ' · 自由桌封顶 ' + ev.scoreCap.to + ' 分/家';
           if (ev.winnerLeft) html += ' · 和牌离场';
@@ -2227,6 +2438,20 @@ if (melds && melds.length) {
             ' · ' + scoreSummaryText(ev) + (ev.selfDraw ? '' : ' · ' + whoHtml(ev.from) + '点炮');
           addFeed('win', html);
         }
+        break;
+      case 'huan':
+        var hDir = ev.direction || (st && st.huanSanZhang && st.huanSanZhang.direction);
+        var hOff = ev.offset != null ? ev.offset : ((st && st.huanSanZhang && st.huanSanZhang.offset) || 0);
+        var hTwo = !!(ev.twoPlayers || (st && st.twoPlayers) || (st && st.huanSanZhang && st.huanSanZhang.twoPlayers));
+        var hGiven = ev.given || (st && st.huanSanZhang && st.huanSanZhang.given) || [];
+        var hParts = [];
+        for (var hp = 0; hp < 4; hp++) {
+          var hg = hGiven[hp];
+          if (!hg || !hg.length) continue;
+          var hTo = huanTargetSeat(hp, hOff, hTwo);
+          hParts.push(whoHtml(hp) + ' 换出 ' + hg.map(function (k) { return tileHtml(k); }).join('') + ' → ' + windName(hTo));
+        }
+        addFeed('claim', '<b>换三张</b> · ' + huanDirectionText(hDir, hTwo) + (hParts.length ? ' · ' + hParts.join('；') : ''));
         break;
       case 'settle':
         var ws = (ev.winners || []).map(function (w) { return windName(w); }).join('、');
@@ -2243,8 +2468,10 @@ if (melds && melds.length) {
 
   function announceTenpai(ev, analyses, st, variant) {
     if (!analyses) return;
+    if (st && (st.phase === 'huan' || st.phase === 'dingque')) return;
     if (ev.type === 'win' || ev.type === 'settle' || ev.type === 'drawGame' || ev.type === 'deal' || ev.type === 'dingque') return;
     for (var p = 0; p < 4; p++) {
+      if (isInactiveSeat(st, p)) continue;
       if (tenpaiAnnounced[p]) continue;
       var hidden = !godView && !replay.active && p !== 0 && !(isSichuan(variant) && hasSichuanWon(st.players[p]));
       if (hidden) continue;
@@ -2301,14 +2528,19 @@ if (melds && melds.length) {
   /* ----------------------------- 结果卡 ----------------------------- */
   function setResultAutoText() {
     if (!els.resultLayer || els.resultLayer.hidden) return;
+    if (awaitingNextIsMatchOver) { els.resNext.textContent = matchOverText(); return; }
     if (awaitingNext !== null) els.resNext.textContent = autoNext ? '下一局即将开始…' : '自动连播已关闭';
     else els.resNext.textContent = autoNext ? '下一局即将自动开始…' : '自动连播已关闭';
   }
 
-  function fillDeltas(ev) {
+  function fillDeltas(ev, st) {
     var deltas = ev.deltas || [0, 0, 0, 0];
+    var stt = st || (game && game.state) || null;
+    var activeN = activeSeatCount(stt);
+    if (els.resDeltas) els.resDeltas.classList.toggle('two', activeN === 2);
     var html = '';
     for (var p = 0; p < 4; p++) {
+      if (isInactiveSeat(stt, p)) continue;
       var d = deltas[p] || 0;
       html += '<div class="rd ' + (d > 0 ? 'pos' : d < 0 ? 'neg' : '') + '">' +
         '<span>' + windName(p) + '</span><b>' + signed(d) + '</b></div>';
@@ -2323,8 +2555,8 @@ if (melds && melds.length) {
     showResultBefore();
     var roundTag = WIND[st.roundWind] + st.handNo + '局';
     if (ev.type === 'win') {
-      els.resKicker.textContent = '本局结束 · ' + roundTag + (ev.selfDraw ? '' : ' · ' + windName(ev.from) + '点炮');
-      els.resTitle.innerHTML = '<span class="win-who">' + windName(ev.player) + '</span> ' + (ev.selfDraw ? '自摸' : '胡牌');
+      els.resKicker.textContent = '本局结束 · ' + roundTag + (stateIsTwoPlayers(st) ? ' · 2人' : '') + matchProgressText() + winSourceSuffix(ev);
+      els.resTitle.innerHTML = '<span class="win-who">' + windName(ev.player) + '</span> ' + (ev.operation || (ev.selfDraw ? '自摸' : '胡牌'));
       // v2.9：用「和牌牌型贴图 + 各番型 / 合计番」的结算明细替换旧的纯文字行
       els.resTile.style.display = 'none';
       els.resTile.textContent = '';
@@ -2336,9 +2568,9 @@ if (melds && melds.length) {
         els.resWins.innerHTML = resultWinRecapHtml(winList, st, stateVariant(st));
         paintMjCanvases(els.resWins);
       }
-      fillDeltas(ev);
+      fillDeltas(ev, st);
     } else {
-      els.resKicker.textContent = '本局结束 · ' + roundTag;
+      els.resKicker.textContent = '本局结束 · ' + roundTag + (stateIsTwoPlayers(st) ? ' · 2人' : '') + matchProgressText();
       els.resTitle.innerHTML = '流局 <span class="win-who">荒庄</span>';
       els.resTile.style.display = 'none';
       els.resTile.textContent = '';
@@ -2359,7 +2591,8 @@ if (melds && melds.length) {
     var meta = variantMeta(stateVariant(st));
     showResultBefore();
     var roundTag = WIND[st.roundWind] + st.handNo + '局';
-    els.resKicker.textContent = '本局结束 · ' + roundTag + ' · ' + meta.label;
+    var twoP = stateIsTwoPlayers(st);
+    els.resKicker.textContent = '本局结束 · ' + roundTag + ' · ' + meta.label + (twoP ? ' · 2人' : '') + matchProgressText();
     els.resTitle.innerHTML = '<span class="win-who">' + meta.settleTitle + '</span>' + ((ev.winners || []).length ? '' : ' · 荒庄');
     els.resTile.style.display = 'none';
     els.resTile.textContent = '';
@@ -2374,7 +2607,10 @@ if (melds && melds.length) {
         var wonSeats = {};
         recaps.forEach(function (w) { wonSeats[w.player] = 1; });
         var losers = [];
-        for (var lp = 0; lp < 4; lp++) if (!wonSeats[lp]) losers.push(windName(lp));
+        for (var lp = 0; lp < 4; lp++) {
+          if (wonSeats[lp] || isInactiveSeat(st, lp)) continue;
+          losers.push(windName(lp));
+        }
         if (losers.length) els.resWins.innerHTML += '<div class="win-recap-losers">未和牌：' + losers.join('、') + '</div>';
       } else {
         els.resWins.innerHTML = '<div class="win-recap-empty">本局无人和牌</div>';
@@ -2392,7 +2628,7 @@ if (melds && melds.length) {
       var curScore = (st.players[di] && st.players[di].score) || 0;
       totalDeltas[di] = curScore - ((roundStartScores && roundStartScores[di]) || 0);
     }
-    fillDeltas({ deltas: totalDeltas });
+    fillDeltas({ deltas: totalDeltas }, st);
     var detail = '';
     (ev.items || []).forEach(function (it) {
       var labMap = { huazhu: '查花猪', dajiao: '查大叫', gangRefund: '流局退杠', xianggong_big: '大相公赔满', xianggong_small: '小相公赔叫' };
@@ -2401,11 +2637,11 @@ if (melds && melds.length) {
     });
     if (!detail) detail += '<div class="res-line"><span>查花猪 / 查大叫 / 退杠</span><b>无赔付</b></div>';
     var tp = [];
-    (ev.tenpai || []).forEach(function (t, i) { if (t) tp.push(windName(i)); });
+    (ev.tenpai || []).forEach(function (t, i) { if (t && !isInactiveSeat(st, i)) tp.push(windName(i)); });
     detail += '<div class="res-line"><span>听牌</span><b>' + (tp.length ? tp.join('、') : '无') + '</b></div>';
     els.resDetail.innerHTML = detail;
     // v7.1：分数构成（每家按来源汇总，与上面的整局总分变化逐项对账）
-    if (els.resLedger) els.resLedger.innerHTML = resultLedgerHtml(totalDeltas);
+    if (els.resLedger) els.resLedger.innerHTML = resultLedgerHtml(totalDeltas, st);
     els.resNext.textContent = autoNext ? '下一局即将自动开始…' : '自动连播已关闭';
     appendReviewToResult();
     els.resultLayer.hidden = false;
@@ -2558,6 +2794,8 @@ if (melds && melds.length) {
   function hideDecisionUI() {
     els.decisionBar.hidden = true;
     els.dingqueModal.hidden = true;
+    if (els.huanModal) els.huanModal.hidden = true;
+    huanPick = null;
     if (els.decAi) els.decAi.hidden = true;
     closeShapeModal();
     document.body.classList.remove('awaiting');
@@ -2671,7 +2909,12 @@ if (melds && melds.length) {
     var lines = [];
     lines.push('雀境麻将 · ' + variantMeta(currentVariant).label + ' · ' + ((els.resTitle && els.resTitle.innerText) || '本局结果').trim());
     if (st && st.players) {
-      lines.push('比分：' + st.players.map(function (p, i) { return windName(i) + ' ' + (p.score >= 0 ? '+' : '') + p.score; }).join(' / '));
+      var scoreParts = [];
+      for (var sp = 0; sp < 4; sp++) {
+        if (isInactiveSeat(st, sp)) continue;
+        scoreParts.push(windName(sp) + ' ' + ((st.players[sp].score || 0) >= 0 ? '+' : '') + (st.players[sp].score || 0));
+      }
+      lines.push('比分：' + scoreParts.join(' / '));
     }
     if (els.resDetail) {
       var txt = (els.resDetail.innerText || '').replace(/\n{2,}/g, '\n').trim();
@@ -2746,14 +2989,36 @@ if (melds && melds.length) {
       addDecButton('让 AI 打', 'pass', ev.recommendAction, '按 AI 建议出牌');
       scene.enableTileInspect(handleTileInspect);
     } else if (ev.kind === 'claim') {
-      els.decText.innerHTML = whoHtml(ev.from) + ' 打出 ' + tileHtml(ev.tile) + ' · 要怎么做？';
       var rec = ev.recommendAction || { type: 'claim', claim: 'pass' };
       var recTag = '<span class="dec-rec">AI 建议</span>';
+      // r19：提牌抢胡窗口 —— 只显示「胡」「过」，文案“提牌 · 可抢胡”
+      var tiRob = !!(ev.tiRob || opt.tiRob);
+      if (tiRob) {
+        els.decKicker.textContent = '提牌 · 可抢胡 · ' + windName(ev.player);
+        els.decText.innerHTML = whoHtml(ev.from) + ' 提牌 ' + tileHtml(ev.tile) + ' · <b>可以抢胡</b>';
+        if (opt.canWin) addDecButton('胡' + (rec.claim === 'win' ? recTag : ''), 'win' + (rec.claim === 'win' ? ' primary' : ''), { type: 'claim', claim: 'win' }, '抢胡：和牌');
+        addDecButton('过' + (rec.claim === 'pass' ? recTag : ''), 'pass' + (rec.claim === 'pass' ? ' primary' : ''), { type: 'claim', claim: 'pass' }, '不抢胡，继续行牌');
+        if (els.decAi) {
+          els.decAi.hidden = false;
+          els.decAi.innerHTML = 'AI 建议：<b>' + (rec.claim === 'win' ? '胡（能胡必胡）' : '过') + '</b> · 看对比 / 为什么 ›';
+        }
+        scene.disableHandPick();
+        return;
+      }
+      els.decText.innerHTML = whoHtml(ev.from) + ' 打出 ' + tileHtml(ev.tile) + ' · 要怎么做？';
       var forcedWin = !!(opt.canWin && opt.canPass === false);
       if (forcedWin) els.decText.innerHTML = whoHtml(ev.from) + ' 打出 ' + tileHtml(ev.tile) + ' · <b>能胡必胡，只能和牌</b>';
+      // r19：软碰 / 软杠 / 硬碰 / 硬杠（引擎 options.pengFly / gangFly；缺省按手牌真牌数回退）
+      var isJ = currentVariant === 'jiajiang';
+      var handC = (game.state.players[ev.player] && game.state.players[ev.player].hand) || [];
+      var realCnt = kindCount(handC, ev.tile);
+      var gangFly = opt.gangFly != null ? !!opt.gangFly : (isJ && realCnt < 3);
+      var pengFly = opt.pengFly != null ? !!opt.pengFly : (isJ && realCnt < 2);
+      var gangLabel = gangFly ? '软杠' : '硬杠';
+      var pengLabel = pengFly ? '软碰' : '硬碰';
       if (opt.canWin) addDecButton('胡' + (rec.claim === 'win' ? recTag : ''), 'win' + (rec.claim === 'win' ? ' primary' : ''), { type: 'claim', claim: 'win' }, '和牌');
-      if (!forcedWin && opt.canGang) addDecButton('杠' + (rec.claim === 'gang' ? recTag : ''), rec.claim === 'gang' ? 'primary' : '', { type: 'claim', claim: 'gang' }, '明杠 / 软杠');
-      if (!forcedWin && opt.canPeng) addDecButton('碰' + (rec.claim === 'peng' ? recTag : ''), rec.claim === 'peng' ? 'primary' : '', { type: 'claim', claim: 'peng' }, '碰');
+      if (!forcedWin && opt.canGang) addDecButton(gangLabel + (rec.claim === 'gang' ? recTag : ''), rec.claim === 'gang' ? 'primary' : '', { type: 'claim', claim: 'gang' }, gangLabel + (gangFly ? '（幺鸡补足）' : '（真牌成杠）'));
+      if (!forcedWin && opt.canPeng) addDecButton(pengLabel + (rec.claim === 'peng' ? recTag : ''), rec.claim === 'peng' ? 'primary' : '', { type: 'claim', claim: 'peng' }, pengLabel + (pengFly ? '（幺鸡补足）' : '（真牌碰）'));
       if (opt.chi && opt.chi.length) {
         opt.chi.forEach(function (tiles) {
           var label = '吃 ' + tiles.map(function (k) { return '<span class="tn ' + suitClass(k) + '">' + MJEngine.KIND_NAMES[k] + '</span>'; }).join('');
@@ -2764,7 +3029,8 @@ if (melds && melds.length) {
       if (!forcedWin) addDecButton('过' + (rec.claim === 'pass' ? recTag : ''), 'pass' + (rec.claim === 'pass' ? ' primary' : ''), { type: 'claim', claim: 'pass' }, '不操作');
       if (els.decAi) {
         els.decAi.hidden = false;
-        els.decAi.innerHTML = 'AI 建议：<b>' + claimActLabel(rec) + '</b> · 看对比 / 为什么 ›';
+        var recDisp = rec.claim === 'win' ? '胡' : (rec.claim === 'gang' ? gangLabel : (rec.claim === 'peng' ? pengLabel : claimActLabel(rec)));
+        els.decAi.innerHTML = 'AI 建议：<b>' + recDisp + '</b> · 看对比 / 为什么 ›';
       }
       scene.disableHandPick();
     } else {
@@ -2795,6 +3061,158 @@ if (melds && melds.length) {
     scene.disableHandPick();
   }
 
+  /* ----------------------------- r19：手动换三张弹窗 ----------------------------- */
+  function huanCurrentInfo(ev) {
+    var opt = (ev && ev.options) || {};
+    var st = (game && game.state) || {};
+    var hh = st.huanSanZhang || {};
+    var twoPlayers = !!(opt.twoPlayers || st.twoPlayers || hh.twoPlayers);
+    var direction = opt.direction || hh.direction || 'opposite';
+    var offset = opt.offset != null ? opt.offset : (hh.offset != null ? hh.offset : 0);
+    var sameSuit = opt.sameSuit === undefined
+      ? (hh.sameSuit === undefined ? currentVariant !== 'xueliu' : !!hh.sameSuit)
+      : !!opt.sameSuit;
+    var excludeWild = opt.excludeWild === undefined
+      ? (hh.excludeWild === undefined ? currentVariant === 'jiajiang' : !!hh.excludeWild)
+      : !!opt.excludeWild;
+    var need = opt.need || 3;
+    var rec = (opt.recommend && opt.recommend.length)
+      ? opt.recommend.slice()
+      : ((ev.recommendAction && ev.recommendAction.tiles) ? ev.recommendAction.tiles.slice() : []);
+    return { opt: opt, st: st, hh: hh, twoPlayers: twoPlayers, direction: direction, offset: offset, sameSuit: sameSuit, excludeWild: excludeWild, need: need, rec: rec };
+  }
+  function huanRuleText(info) {
+    if (!info.sameSuit) return '任意花色 ' + info.need + ' 张（可跨花色）';
+    return '同花色 ' + info.need + ' 张' + (info.excludeWild ? ' · 幺鸡不能参与' : '');
+  }
+  function huanValidateSel() {
+    if (!huanPick || !huanPick.ev) return { ok: false, msg: '请选牌' };
+    var info = huanCurrentInfo(huanPick.ev);
+    var sel = huanPick.sel, tiles = huanPick.tiles;
+    if (sel.length !== info.need) return { ok: false, msg: '还需 ' + (info.need - sel.length) + ' 张' };
+    var kinds = sel.map(function (i) { return tiles[i]; });
+    var cnt = {};
+    kinds.forEach(function (k) { cnt[k] = (cnt[k] || 0) + 1; });
+    for (var kk in cnt) if (kindCount(tiles, +kk) < cnt[kk]) return { ok: false, msg: '手牌不足' };
+    if (info.excludeWild && kinds.indexOf(9) >= 0) return { ok: false, msg: '幺鸡不能换' };
+    if (info.sameSuit) {
+      var s0 = Math.floor(kinds[0] / 9);
+      for (var i = 1; i < kinds.length; i++) if (Math.floor(kinds[i] / 9) !== s0) return { ok: false, msg: '必须同花色' };
+    }
+    return { ok: true, msg: '' };
+  }
+  function showHuan(ev) {
+    var pl = game.state.players[ev.player];
+    var hand = (pl && pl.hand) ? pl.hand.slice().sort(function (a, b) { return a - b; }) : [];
+    var info = huanCurrentInfo(ev);
+    huanPick = { ev: ev, tiles: hand, sel: [] };
+    var meta = variantMeta(currentVariant);
+    if (els.huanKicker) els.huanKicker.textContent = '手动换三张 · ' + meta.label;
+    if (els.huanTitle) els.huanTitle.textContent = '选择 ' + info.need + ' 张' + (info.sameSuit ? '同花色' : '任意花色') + '换出';
+    if (els.huanHint) els.huanHint.textContent = (info.twoPlayers ? '两家手牌互换' : '四家手牌同时交换') + '；确认后进入定缺。' +
+      (info.sameSuit ? '' : '血流成河可跨花色，只要凑满 ' + info.need + ' 张。');
+    if (els.huanModal) els.huanModal.hidden = false;
+    document.body.classList.add('awaiting');
+    renderHuan();
+    scene.disableHandPick();
+    Sound.ui();
+  }
+  function renderHuan() {
+    if (!huanPick || !huanPick.ev || !els.huanTiles) return;
+    var ev = huanPick.ev, info = huanCurrentInfo(ev);
+    var tiles = huanPick.tiles, sel = huanPick.sel, need = info.need;
+    var selSuit = sel.length ? Math.floor(tiles[sel[0]] / 9) : -1;
+    var html = '';
+    for (var i = 0; i < tiles.length; i++) {
+      var kind = tiles[i], suit = Math.floor(kind / 9);
+      var isWild = info.excludeWild && kind === 9;
+      var picked = sel.indexOf(i) >= 0;
+      var otherSuit = info.sameSuit && sel.length > 0 && !picked && suit !== selSuit;
+      var cls = 'huan-tile' + (picked ? ' sel' : '') + (isWild ? ' ban' : (otherSuit ? ' dim' : ''));
+      var tag = isWild ? '幺鸡不可换' : (picked ? '已选' : (otherSuit ? '需同花色' : ''));
+      html += '<button type="button" class="' + cls + '" data-huan-idx="' + i + '" aria-pressed="' + (picked ? 'true' : 'false') + '" title="' +
+        (isWild ? '幺鸡（一条）不能参与换牌' : ('点击' + (picked ? '取消' : '选择') + MJEngine.KIND_NAMES[kind])) + '">' +
+        '<span class="huan-tile-k tn ' + suitClass(kind) + '">' + MJEngine.KIND_NAMES[kind] + '</span>' +
+        '<span class="huan-tile-tag">' + tag + '</span></button>';
+    }
+    els.huanTiles.innerHTML = html;
+    var target = huanTargetSeat(ev.player, info.offset, info.twoPlayers);
+    els.huanMeta.innerHTML =
+      '<span>方向：<b>' + huanDirectionText(info.direction, info.twoPlayers) + '</b></span>' +
+      '<span>你的牌换给：<b>' + windName(target) + '</b>（' + huanRelation(info.offset, info.twoPlayers) + '）</span>' +
+      '<span>换牌规则：<b>' + huanRuleText(info) + '</b></span>';
+    if (info.rec && info.rec.length) {
+      els.huanRec.hidden = false;
+      els.huanRec.innerHTML = 'AI 推荐：' + info.rec.map(function (k) {
+        return '<span class="tn ' + suitClass(k) + '">' + MJEngine.KIND_NAMES[k] + '</span>';
+      }).join('') + ' <b>（点「AI 推荐」自动选好）</b>';
+    } else {
+      els.huanRec.hidden = true;
+      els.huanRec.innerHTML = '';
+    }
+    var valid = huanValidateSel();
+    if (els.huanCount) {
+      els.huanCount.textContent = '已选 ' + sel.length + ' / ' + need +
+        (valid.ok ? ' · 可确认' : (sel.length >= need ? ' · ' + valid.msg : ''));
+    }
+    if (els.huanConfirmBtn) {
+      els.huanConfirmBtn.disabled = !valid.ok;
+      els.huanConfirmBtn.textContent = valid.ok ? '确认换牌' : '确认换牌' + (sel.length >= need && valid.msg ? '（' + valid.msg + '）' : '');
+    }
+  }
+  function huanClickTile(i) {
+    if (!huanPick || !huanPick.ev) return;
+    var info = huanCurrentInfo(huanPick.ev);
+    var tiles = huanPick.tiles, sel = huanPick.sel;
+    if (i < 0 || i >= tiles.length) return;
+    var kind = tiles[i];
+    if (info.excludeWild && kind === 9) { toast('夹江换三张：幺鸡（一条）不能参与换牌'); return; }
+    var at = sel.indexOf(i);
+    if (at >= 0) { sel.splice(at, 1); renderHuan(); Sound.ui(); return; }
+    if (info.sameSuit && sel.length) {
+      var s0 = Math.floor(tiles[sel[0]] / 9), s1 = Math.floor(kind / 9);
+      if (s0 !== s1) { toast('换三张必须同花色：先取消已选或点「清空」再换花色'); return; }
+    }
+    if (sel.length >= info.need) { toast('最多选 ' + info.need + ' 张，可先取消一张'); return; }
+    sel.push(i);
+    renderHuan();
+    Sound.ui();
+  }
+  function huanApplyRecommend() {
+    if (!huanPick || !huanPick.ev) return;
+    var info = huanCurrentInfo(huanPick.ev);
+    if (!info.rec || info.rec.length !== info.need) { toast('当前没有可用的 AI 推荐'); return; }
+    var tiles = huanPick.tiles, used = {}, sel = [];
+    for (var r = 0; r < info.rec.length; r++) {
+      var found = -1;
+      for (var i = 0; i < tiles.length; i++) {
+        if (used[i]) continue;
+        if (tiles[i] === info.rec[r]) { found = i; break; }
+      }
+      if (found < 0) { toast('AI 推荐与手牌不符，请手动选择'); return; }
+      used[found] = 1;
+      sel.push(found);
+    }
+    sel.sort(function (a, b) { return a - b; });
+    huanPick.sel = sel;
+    renderHuan();
+    Sound.ui();
+  }
+  function huanClear() {
+    if (!huanPick) return;
+    huanPick.sel = [];
+    renderHuan();
+    Sound.ui();
+  }
+  function huanConfirm() {
+    if (!huanPick || !huanPick.ev) return;
+    var v = huanValidateSel();
+    if (!v.ok) { toast('换三张：请选满 ' + (huanPick.sel.length < 3 ? '3 张' : (v.msg || '合规的 3 张'))); return; }
+    var tiles = huanPick.sel.map(function (i) { return huanPick.tiles[i]; });
+    Sound.ui();
+    finishDecision({ type: 'huan', tiles: tiles });
+  }
+
   function resolveDecision(ev, g) {
     if (playMode === 'watch' || ev.player !== 0) {
       return new Promise(function (resolve) {
@@ -2806,6 +3224,7 @@ if (melds && melds.length) {
     return new Promise(function (resolve) {
       pendingDecision.resolve = resolve;
       if (ev.kind === 'dingque') showDingque(ev);
+      else if (ev.kind === 'huan') showHuan(ev);
       else if (ev.kind === 'discard' || ev.kind === 'claim') showDecisionBar(ev);
       else finishDecision(ev.recommendAction);
     });
@@ -2836,8 +3255,10 @@ if (melds && melds.length) {
   async function beginRound(isFirst) {
     var g = ++gen;
     syncRulesToEngine(); // v6.0：规则开关在每局开始时生效
+    updateMatchUI();     // r19：本场进度 / 再来一场按钮状态
     if (live.active) liveCleanup();
     awaitingNext = null;
+    awaitingNextIsMatchOver = false;
     lastEvent = null;
     currentAnalyses = null;
     analysisCache.clear();
@@ -2886,18 +3307,32 @@ if (melds && melds.length) {
     if (isFirst) hideLoading();
 
     updateAnalysis(game.state);
-    addRoundSeparator(deal);
+    var matchNo = Math.min(matchDone + 1, matchTotalNow());
+    var twoP = stateIsTwoPlayers(game.state);
+    addRoundSeparator(deal, { no: matchNo, total: matchTotalNow() });
     if (game.state && game.state.huanSanZhang) {
       var hh = game.state.huanSanZhang;
-      var dirTxt = hh.direction === 'clockwise' ? '顺时针（传给上家）' : (hh.direction === 'counterclockwise' ? '逆时针（传给下家）' : '对家');
-      var ruleTxt = currentVariant === 'xueliu' ? '任意花色 3 张' : '同花色 3 张';
-      addFeed('info', '换三张：' + ruleTxt + ' · 方向 ' + dirTxt + (currentVariant === 'jiajiang' ? ' · 幺鸡不参与' : '') + '（系统自动选牌）');
+      var hTwo = twoP || !!hh.twoPlayers;
+      var dirTxt = huanDirectionText(hh.direction, hTwo);
+      var hSame = hh.sameSuit === undefined ? currentVariant !== 'xueliu' : !!hh.sameSuit;
+      var hExclude = hh.excludeWild === undefined ? currentVariant === 'jiajiang' : !!hh.excludeWild;
+      var ruleTxt = hSame ? ('同花色 3 张' + (hExclude ? ' · 幺鸡不参与' : '')) : '任意花色 3 张（可跨花色）';
+      var hManual = hh.auto === false;
+      if (hManual) {
+        var waitTxt = playMode === 'manual' ? '方向已定，请选择 3 张换出' : '方向已定，AI 正在选牌…';
+        addFeed('info', '手动换三张：' + ruleTxt + ' · 方向 ' + dirTxt + ' · ' + waitTxt);
+      } else {
+        addFeed('info', '换三张：' + ruleTxt + ' · 方向 ' + dirTxt + '（系统自动选牌）');
+      }
     }
     if (deal && deal.fourWild) {
       var fwDeal = deal.fourWild;
       addFeed('win', whoHtml(fwDeal.player) + ' <b>四癞子钱</b> · 其他三家各付 ' + fwDeal.points + ' 分（32 倍底注）');
     }
-    if (isFirst) addFeed('info', '四家 AI 已入座 · ' + variantMeta(currentVariant).label + ' 演示开始');
+    if (isFirst) {
+      addFeed('info', (twoP ? '两家' : '四家') + ' AI 已入座 · ' + variantMeta(currentVariant).label +
+        (twoP ? '（2人血战 · 任意一家和牌立即结算）' : '') + ' · 本场 ' + matchTotalNow() + ' 局' + (isFirst ? '，演示开始' : ''));
+    }
     await startPromise;
     if (g !== gen) return;
     updateAnalysis(game.state);
@@ -2975,20 +3410,43 @@ if (melds && melds.length) {
       recentRecords = recentRecords.slice(0, 4);
     }
     stepping = false;
+    // r19：本场已打局数 +1；达到目标后停止自动连播，按钮变「再来一场」
+    matchDone++;
+    updateMatchUI();
+    var over = isMatchOver();
     return new Promise(function (resolve) {
-      if (autoNext) {
+      function goNext() {
+        if (awaitingNext === goNext) awaitingNext = null;
+        awaitingNextIsMatchOver = false;
+        // 「再来一场」：重置本场已打局数并沿用当前局数开新一场；若等待期间目标被调高，则继续本场
+        if (isMatchOver()) { matchDone = 0; updateMatchUI(); }
+        if (g === gen) beginRound(false);
+        resolve();
+      }
+      if (over) {
+        awaitingNextIsMatchOver = true;
+        els.resNext.textContent = matchOverText();
+        awaitingNext = goNext;
+      } else if (autoNext) {
+        awaitingNextIsMatchOver = false;
         els.resNext.textContent = '下一局即将自动开始…';
         scene.ticker.sleep(5.4).then(function () {
-          if (g === gen) beginRound(false);
+          if (g !== gen) { resolve(); return; }
+          // 倒计时期间若把本场局数调低到已打局数 → 不再自动开下一局，停在结果卡等「再来一场」
+          if (isMatchOver()) {
+            awaitingNextIsMatchOver = true;
+            els.resNext.textContent = matchOverText();
+            awaitingNext = goNext;
+            updateMatchUI();
+            return;
+          }
+          beginRound(false);
           resolve();
         });
       } else {
+        awaitingNextIsMatchOver = false;
         els.resNext.textContent = '自动连播已关闭 · 等你点「下一局」';
-        awaitingNext = function () {
-          awaitingNext = null;
-          if (g === gen) beginRound(false);
-          resolve();
-        };
+        awaitingNext = goNext;
       }
     });
   }
@@ -3357,7 +3815,8 @@ if (melds && melds.length) {
       toast('上手模式：你坐东家 · 点击手牌出牌', 2200);
     } else {
       if (!godView) await applyGodView(true, true);
-      toast('观战模式：四家由 AI 托管', 2000);
+      var twoW = stateIsTwoPlayers(game && game.state);
+      toast('观战模式：' + (twoW ? '两家' : '四家') + '由 AI 托管', 2000);
     }
     dismissHint();
     Sound.ui();
@@ -3422,7 +3881,7 @@ if (melds && melds.length) {
       { key: 'xdq', label: '定缺', secs: [], locked: true },
       { key: 'xnochi', label: '无吃', secs: [], locked: true },
       { key: 'xexit', label: '和牌退出', secs: [], locked: true },
-      { key: 'xhuan', label: '换三张', secs: [] },
+      { key: 'xhuan', label: '换三张（手动）', secs: [] },
       { key: 'xsettle', label: '查花猪/查大叫', secs: [] }
     ],
     xueliu: [
@@ -3430,13 +3889,13 @@ if (melds && melds.length) {
       { key: 'ldq', label: '定缺', secs: [], locked: true },
       { key: 'lgo', label: '和牌继续', secs: [], locked: true },
       { key: 'lmore', label: '可多次和牌', secs: [], locked: true },
-      { key: 'lhuan', label: '换三张', secs: [] },
+      { key: 'lhuan', label: '换三张（手动）', secs: [] },
       { key: 'lsettle', label: '查花猪/查大叫', secs: [] }
     ],
     jiajiang: [
       { key: 'j108', label: '108 张', secs: [], locked: true },
       { key: 'jwild', label: '幺鸡赖子', secs: [], locked: true },
-      { key: 'jhuan', label: '换三张', secs: [] },
+      { key: 'jhuan', label: '换三张（手动）', secs: [] },
       { key: 'jgold', label: '金钩钓', secs: [] },
       { key: 'jhaidi', label: '海底捞/海底炮', secs: [] },
       { key: 'jfly', label: '软碰/软杠', secs: [] },
@@ -3490,10 +3949,18 @@ if (melds && melds.length) {
   }
   // 每局开始时调用：把当前规则模块 / 封顶状态同步给四川引擎（下一局生效）。
   function syncRulesToEngine() {
+    var fp = friendPrefs || FRIEND_DEFAULTS;
     var out = {
       cap: true, capValue: ruleCapValue(currentVariant),
       fourWild: true, swapWild: true, qiangGang: true, anGang: true, multiWin: true,
-      haidi: true, goldHook: true, flyClaim: true, settleCheck: true, huanSanZhang: true
+      haidi: true, goldHook: true, flyClaim: true, settleCheck: true, huanSanZhang: true,
+      // r19：好友约局 → 引擎开关（规则类下一局生效）
+      twoPlayers: currentVariant === 'xuezhan' && !!fp.twoPlayers,
+      gangMoney: !!fp.gangMoney,
+      selfDrawAddBase: !!fp.selfDrawAddBase,
+      tiandiHu: !!fp.tiandiHu,
+      diangangHuaPao: !!fp.diangangHuaPao,
+      tiRob: !!fp.tiRob
     };
     var map = RULE_ENGINE_MAP[currentVariant] || {};
     Object.keys(map).forEach(function (mk) { out[map[mk]] = ruleModuleOn(currentVariant, mk); });
@@ -3680,6 +4147,9 @@ if (melds && melds.length) {
     if (key === currentVariant) { updateVariantUI(); return; }
     currentVariant = key;
     updateVariantUI();
+    matchDone = 0;              // r19：切换玩法 = 开新一场（本场计数归零）
+    awaitingNextIsMatchOver = false;
+    updateMatchUI();
     gen++;
     cancelPendingDecision();
     if (awaitingNext) { var f = awaitingNext; awaitingNext = null; f(); }
@@ -3704,6 +4174,7 @@ if (melds && melds.length) {
   var GUIDE_STEPS = [
     { title: '① 先认识目标：定缺 → 打牌 → 和牌', body:
       '<p>四川麻将用万 / 条 / 筒 108 张，<b>不能吃</b>，可以碰、杠、胡。</p>' +
+      '<p>血战到底 / 血流成河 / 夹江幺鸡开局先<b>手动换三张</b>：上手会在弹窗里点选 3 张换出（血战、夹江必须同花色，夹江幺鸡不参与；血流任意 3 张）；电脑座位自动按推荐选牌。换完再<b>定缺</b>。</p>' +
       '<p>开局先选一门<b>定缺</b>：它就是你本局不要的花色。手上有缺门牌时必须先打掉；和牌时手里不能剩缺门牌。</p>' +
       '<p>夹江幺鸡玩法里，<b>一条是幺鸡（赖子）</b>：可以代替任意牌组成和牌，还能用来软碰 / 软杠，所以别乱打。</p>' +
       '<div class="guide-tip">左上角「? / 玩法名」可以随时换玩法；右上「规则」有完整规则和计算说明。</div>' },
@@ -3714,13 +4185,14 @@ if (melds && melds.length) {
       '<li><b>缺张</b>：还有几张定缺牌没打完——没清完缺之前先不要想着胡。</li></ul>' +
       '<p>「AI 建议」会告诉你这一手推荐打哪张；右下「实时解说」记录每一手发生了什么。</p>' },
     { title: '③ 亲手打：观战 ↔ 上手', body:
-      '<p>顶部「观战」是四家 AI 自动打；切到 <b>「上手」</b>，你坐东家，轮到你时底部会出现决策条。</p>' +
+      '<p>顶部「观战」是 AI 自动打（四家，或 2 人血战的两家）；切到 <b>「上手」</b>，你坐东家，轮到你时底部会出现决策条。</p>' +
       '<p>点一张手牌可以看张数 / 概率 / AI 讲解，<b>再点一次同一张就是打出</b>；也可以直接点底部牌名按钮。</p>' +
       '<p>不想自己选就点「让 AI 打」；想暂停看牌，按底部「暂停」或空格。</p>' +
       '<div class="guide-tip">底部「单步 / 下一局 / 自动连播」可以控制节奏，随时调整。</div>' },
     { title: '④ 碰 / 杠 / 胡 / 过，还有幺鸡飞牌', body:
       '<p>别人打出一张牌，如果你能胡 / 杠 / 碰，底部会弹出选项；操作优先级：<b>胡 ＞ 硬杠 ＞ 硬碰 ＞ 软杠 ＞ 软碰</b>（四川无吃）。</p>' +
       '<p>夹江幺鸡的<b>软碰 / 软杠</b>会用癞子补足：软碰最多 1 癞、软杠最多 2 癞；<b>AI 一次最多只用 1 张癞子</b>，需要 2 张癞子的软杠只会留给你手动选择，AI 绝不一次拿 2/3 张幺鸡去碰杠。</p>' +
+      '<p>夹江<b>提牌抢胡</b>：提牌换进副露的真牌若可被对手和牌，会弹出「提牌 · 可抢胡」响应条，只可 <b>胡 / 过</b>（可一炮多响）；抢胡成立时提牌者付分、和牌记为 抢胡。</p>' +
       '<p>点底部「AI 建议 · 看对比 / 为什么」可以打开逐项对比；<b>对比里的每一行都可以直接点</b>来胡 / 杠 / 碰 / 过。</p>' },
     { title: '⑤ 和牌组合、牌型与复盘', body:
       '<p>点「进张 · 牌型」或 AI 建议卡片，可以看完整和牌组合、番型、幺鸡拆解；手机横屏里是<b>单列全宽、上下滑动</b>查看。</p>' +
@@ -3731,7 +4203,8 @@ if (melds && melds.length) {
       '<li><b>AI 难度</b>：新手（纯进攻不防守）/ 标准（看副露与牌河）/ 高手（更重视安全牌）；</li>' +
       '<li><b>画质 / 省电</b>：低耗模式降低渲染像素比，卡顿或省电时用；</li>' +
       '<li><b>界面主题</b>：翡翠 / 夜蓝 / 暖檀；</li>' +
-      '<li><b>规则与封顶</b>：规则 →「规则模块」可开关换三张/海底/软副露等；封顶可选（夹江 5/6/7 番、血战 20/64/128/256 倍）；均下一局生效；</li>' +
+      '<li><b>好友约局</b>：本场局数 4/8/16/32（打满自动停下，点「再来一场」开新一场）；单机音效由顶部「音效」开关控制；人数 4 / 2（2 人仅血战，任意一家和牌立即结算）；血战/血流/夹江三种玩法的换三张开关（手动选牌，默认开）；血战 刮风下雨 / 自摸加底 / 天地胡；夹江 点杠花当自摸 / 当点炮、提牌可抢胡；规则类选项下一局生效；</li>' +
+      '<li><b>规则与封顶</b>：规则 →「规则模块」可开关换三张（手动）/ 海底 / 软副露等，与好友约局里的换三张是同一个开关；封顶可选（夹江 5/6/7 番、血战 20/64/128/256 倍）；均下一局生效；</li>' +
       '<li><b>检查更新 / 清缓存重载 / 复制诊断信息</b>：iPad 主屏幕旧版本也能一键处理；</li></ul>' +
       '<p>一局打完后点「复制战绩」可以把比分和评分分享给朋友。</p>' +
       '<div class="guide-tip">遇到布局或加载问题：设置 →「复制诊断信息」发给开发者即可。</div>' }
@@ -3758,6 +4231,102 @@ if (melds && melds.length) {
     try { if (scene && typeof scene.setQuality === 'function') scene.setQuality(q); } catch (e) {}
   }
 
+  /* ----------------------------- r19：好友约局设置交互 ----------------------------- */
+  // 换三张：三玩法各自绑定到规则书里同一个模块开关（xhuan / lhuan / jhuan），避免两处状态不同步。
+  var HUAN_MOD_KEY = { xuezhan: 'xhuan', xueliu: 'lhuan', jiajiang: 'jhuan' };
+  var FRIEND_NOTE_BASE = '单机音效由顶部「音效」开关控制。局数立即生效；换三张（血战 / 血流 / 夹江，默认开，手动选牌）与规则书里的规则模块是同一个开关；人数（仅血战）、刮风下雨、自摸加底、天地胡、点杠花、提牌抢胡在下一局开始时生效。';
+  function friendValOf(key, el) {
+    if (!friendPrefs) return '';
+    if (key === 'matchTotal') return String(friendPrefs.matchTotal);
+    if (key === 'twoPlayers') return friendPrefs.twoPlayers ? '2' : '4';
+    if (key === 'huan') {
+      var v = el && el.getAttribute ? el.getAttribute('data-huan-variant') : null;
+      var mk = HUAN_MOD_KEY[v];
+      return (mk && ruleModuleOn(v, mk)) ? '1' : '0';
+    }
+    if (key === 'gangMoney' || key === 'selfDrawAddBase' || key === 'tiandiHu' || key === 'diangangHuaPao' || key === 'tiRob') {
+      return friendPrefs[key] ? '1' : '0';
+    }
+    return '';
+  }
+  function refreshFriendChips() {
+    var box = document.getElementById('friendSec');
+    if (!box) return;
+    Array.prototype.forEach.call(box.querySelectorAll('button[data-friend]'), function (b) {
+      var key = b.getAttribute('data-friend');
+      var on = b.getAttribute('data-val') === friendValOf(key, b);
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var note = document.getElementById('friendNote');
+    if (note) note.textContent = FRIEND_NOTE_BASE;
+  }
+  function applyFriendChange(key, val, btn) {
+    if (!friendPrefs) return;
+    // 换三张：血战 / 血流 / 夹江 三玩法各自开关（同一来源 = 规则模块）
+    if (key === 'huan') {
+      var v = btn && btn.getAttribute ? btn.getAttribute('data-huan-variant') : null;
+      var mk = HUAN_MOD_KEY[v];
+      if (!mk) return;
+      var on = val === '1';
+      setRuleModule(v, mk, on);
+      refreshRuleModules();
+      refreshFriendChips();
+      Sound.ui();
+      toast(({ xuezhan: '血战', xueliu: '血流', jiajiang: '夹江' }[v] || v) + '换三张：' + (on ? '开启（手动选牌）' : '关闭') + ' · 下一局生效');
+      return;
+    }
+    if (key === 'matchTotal') {
+      var m = Number(val);
+      if ([4, 8, 16, 32].indexOf(m) < 0) return;
+      friendPrefs.matchTotal = m;
+      saveFriendPrefs();
+      refreshFriendChips();
+      updateMatchUI();
+      // 结果卡等待中：目标变化后同步按钮 / 文案 / 自动连播
+      if (awaitingNext && awaitingNextIsMatchOver && !isMatchOver()) {
+        if (autoNext) {
+          var r = awaitingNext;
+          awaitingNext = null;
+          awaitingNextIsMatchOver = false;
+          r();
+          Sound.ui();
+          return;
+        }
+        awaitingNextIsMatchOver = false;
+      } else if (awaitingNext && !awaitingNextIsMatchOver && isMatchOver()) {
+        awaitingNextIsMatchOver = true;
+      }
+      refreshResultMatchText();
+      Sound.ui();
+      toast('本场局数：' + m + ' 局' + (isMatchOver() ? '（已达标，可「再来一场」）' : ''));
+      return;
+    }
+    if (key === 'twoPlayers') {
+      var two = val === '2';
+      friendPrefs.twoPlayers = two;
+      var otherVariant = currentVariant !== 'xuezhan';
+      saveFriendPrefs();
+      refreshFriendChips();
+      Sound.ui();
+      toast('人数：' + (two ? '2 人（仅血战 · 任意一家和牌立即结算）' : '4 人') +
+        (two && otherVariant ? ' · 当前玩法不受影响' : '') + ' · 下一局生效');
+      return;
+    }
+    if (key === 'gangMoney' || key === 'selfDrawAddBase' || key === 'tiandiHu' || key === 'diangangHuaPao' || key === 'tiRob') {
+      friendPrefs[key] = val === '1';
+      saveFriendPrefs();
+      refreshFriendChips();
+      Sound.ui();
+      var labelMap = { gangMoney: '刮风下雨', selfDrawAddBase: '自摸加底', tiandiHu: '天地胡', diangangHuaPao: '点杠花', tiRob: '提牌抢胡' };
+      var onTxt = key === 'diangangHuaPao'
+        ? (friendPrefs[key] ? '当点炮' : '当自摸')
+        : (key === 'tiRob' ? (friendPrefs[key] ? '可抢胡' : '不可抢胡') : (friendPrefs[key] ? '开启' : '关闭'));
+      var onlyTxt = (key === 'gangMoney' || key === 'selfDrawAddBase' || key === 'tiandiHu') ? '（仅血战生效）' : '（仅夹江生效）';
+      toast((labelMap[key] || key) + '：' + onTxt + onlyTxt + ' · 下一局生效');
+    }
+  }
+
   function refreshSettingsChips() {
     function mark(boxId, attr, cur) {
       var box = document.getElementById(boxId); if (!box) return;
@@ -3768,10 +4337,11 @@ if (melds && melds.length) {
     mark('aiLevelChips', 'data-ai', uiPrefs.ai);
     mark('qualityChips', 'data-q', uiPrefs.quality);
     mark('themeChips', 'data-theme', uiPrefs.theme);
+    refreshFriendChips();
     var sv = document.getElementById('settingsVersion');
     if (sv) {
       var isIpad = location.pathname.indexOf('/ipad/') >= 0;
-      sv.textContent = '版本 r18 · ' + (isIpad ? 'iPad 版' : '手机/通用版') + ' · ' + (navigator.onLine ? '在线' : '离线');
+      sv.textContent = '版本 r19 · ' + (isIpad ? 'iPad 版' : '手机/通用版') + ' · ' + (navigator.onLine ? '在线' : '离线');
     }
   }
 
@@ -3899,6 +4469,14 @@ if (melds && melds.length) {
       var tv = b.getAttribute('data-theme'); applyTheme(tv); lsSet(PREF_KEYS.theme, tv); refreshSettingsChips(); Sound.ui();
       toast('界面主题：' + ({ jade: '翡翠', night: '夜蓝', amber: '暖檀' })[tv]);
     });
+    // r19：好友约局（局数 / 人数 / 换三张 / 血战规则 / 夹江规则）
+    var friendSec = document.getElementById('friendSec');
+    if (friendSec) friendSec.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button[data-friend]') : null;
+      if (!b) return;
+      e.preventDefault();
+      applyFriendChange(b.getAttribute('data-friend'), b.getAttribute('data-val'), b);
+    });
     var guideOpen = document.getElementById('guideOpen');
     if (guideOpen) guideOpen.addEventListener('click', function () { closeSettings(); openGuide(0); });
     var rulesOpen2 = document.getElementById('rulesOpen2');
@@ -3926,7 +4504,7 @@ if (melds && melds.length) {
           try { nw.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
           toast('发现新版本，正在应用…', 2000);
         } else {
-          toast('已是最新版本（' + ((document.querySelector('.loading-ver') || {}).textContent || 'r18') + '）', 2200);
+          toast('已是最新版本（' + ((document.querySelector('.loading-ver') || {}).textContent || 'r19') + '）', 2200);
         }
         setTimeout(refreshDiagnostics, 700);
       } catch (e) { toast('检查更新失败：' + (e.message || e), 2800); }
@@ -3986,7 +4564,7 @@ if (melds && melds.length) {
     els.autoChk.addEventListener('change', function () {
       autoNext = els.autoChk.checked;
       Sound.ui();
-      if (autoNext && awaitingNext) {
+      if (autoNext && awaitingNext && !awaitingNextIsMatchOver) {
         var r = awaitingNext;
         awaitingNext = null;
         r();
@@ -4039,6 +4617,19 @@ if (melds && melds.length) {
     els.rulesModal.addEventListener('click', function (e) { if (e.target === els.rulesModal) closeRules(); });
     els.dingqueModal.addEventListener('click', function (e) {
       // 定缺必须选一个，点遮罩不关闭
+    });
+    // r19：手动换三张弹窗（必须选满 3 张确认，点遮罩 / Esc 不关闭）
+    if (els.huanTiles) els.huanTiles.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-huan-idx]') : null;
+      if (!b) return;
+      e.preventDefault();
+      huanClickTile(+b.getAttribute('data-huan-idx'));
+    });
+    if (els.huanRecBtn) els.huanRecBtn.addEventListener('click', function (e) { e.preventDefault(); huanApplyRecommend(); });
+    if (els.huanClearBtn) els.huanClearBtn.addEventListener('click', function (e) { e.preventDefault(); huanClear(); });
+    if (els.huanConfirmBtn) els.huanConfirmBtn.addEventListener('click', function (e) { e.preventDefault(); huanConfirm(); });
+    if (els.huanModal) els.huanModal.addEventListener('click', function (e) {
+      // 换三张必须选 3 张：点遮罩不关闭，避免误触跳过
     });
 
     els.replayExit.addEventListener('click', function () { Sound.ui(); exitReplay(true); });
@@ -4255,6 +4846,7 @@ if (melds && melds.length) {
     if (teachOn) { els.teachBtn.classList.add('on'); els.teachTip.hidden = false; }
     if (streaming) { document.body.classList.add('streaming'); els.streamBar.hidden = false; els.streamBtn.classList.add('on'); }
     rebuildRuleUI();
+    updateMatchUI();
 
     window.__MJ__ = {
       get game() { return game; },
@@ -4270,6 +4862,10 @@ if (melds && melds.length) {
       get variant() { return currentVariant; },
       get streaming() { return streaming; },
       get teachOn() { return teachOn; },
+      get friendPrefs() { return friendPrefs ? JSON.parse(JSON.stringify(friendPrefs)) : null; },
+      get matchDone() { return matchDone; },
+      get matchTotal() { return matchTotalNow(); },
+      get huanPick() { return huanPick ? { ev: huanPick.ev, tiles: huanPick.tiles.slice(), sel: huanPick.sel.slice() } : null; },
       get pendingDecision() { return pendingDecision && pendingDecision.ev; },
       get live() { return { active: live.active, variant: live.variant, count: live.count }; },
       get inspect() { return { active: inspect.active, sel: inspect.sel }; },

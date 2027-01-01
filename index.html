@@ -70,7 +70,7 @@
 
   <div class="modebar glass" id="modebar" role="toolbar" aria-label="玩法与模式">
     <div class="seg mode-seg" id="modeSeg">
-      <button type="button" data-mode="watch" class="on" title="四家 AI 自动对局（托管）">观战</button>
+      <button type="button" data-mode="watch" class="on" title="AI 自动对局（托管；2 人血战为两家）">观战</button>
       <button type="button" data-mode="manual" title="你坐东家，亲手出牌">上手</button>
     </div>
     <i class="msep"></i>
@@ -203,6 +203,27 @@
     </div>
   </div>
 
+  <div class="modal-layer" id="huanModal" hidden>
+    <div class="modal-card glass huan-card" role="dialog" aria-label="换三张选牌">
+      <div class="modal-head">
+        <div>
+          <div class="modal-kicker" id="huanKicker">换三张 · 手动选牌</div>
+          <div class="modal-title" id="huanTitle">选择 3 张换出</div>
+        </div>
+        <span class="huan-count" id="huanCount">已选 0 / 3</span>
+      </div>
+      <div class="huan-meta" id="huanMeta"></div>
+      <div class="huan-rec" id="huanRec" hidden></div>
+      <div class="huan-tiles" id="huanTiles"></div>
+      <div class="huan-foot">
+        <button type="button" class="tr-btn" id="huanRecBtn" title="按 AI 推荐选好 3 张">AI 推荐</button>
+        <button type="button" class="tr-btn" id="huanClearBtn" title="清空已选">清空</button>
+        <button type="button" class="tr-btn primary" id="huanConfirmBtn" disabled>确认换牌</button>
+      </div>
+      <div class="modal-foot" id="huanHint">选满 3 张后确认，四家手牌同时交换；随后进入定缺。</div>
+    </div>
+  </div>
+
   <div class="modal-layer" id="rulesModal" hidden>
     <div class="modal-card glass rules-card" role="dialog" aria-label="玩法与规则">
       <div class="modal-head rules-head">
@@ -230,7 +251,7 @@
           <div class="rule-notes" id="ruleNotes"></div>
         </section>
       </div>
-      <div class="modal-foot rules-foot">切换玩法会以新规则重开一局（分数重新开始）。规则按模块展示，后续新增玩法或可选规则（如门清 / 海底 / 换三张）可在同一面板扩展。 <a class="rules-dl" href="https://ai-design-001.github.io/quejing-mahjong/downloads.html" target="_blank" rel="noopener">四版本下载：iPhone / iPad / 安卓 / Windows ›</a></div>
+          <div class="modal-foot rules-foot">切换玩法会以新规则重开一局（分数重新开始）。规则按模块展示；好友约局（局数 / 人数 / 换三张 / 血战规则 / 夹江规则）在「设置」里，规则类选项下一局生效。 <a class="rules-dl" href="https://ai-design-001.github.io/quejing-mahjong/downloads.html" target="_blank" rel="noopener">四版本下载：iPhone / iPad / 安卓 / Windows ›</a></div>
     </div>
   </div>
 
@@ -264,7 +285,7 @@
     <div class="modal-card glass settings-card" role="dialog" aria-label="设置与帮助">
       <div class="modal-head">
         <div>
-          <div class="modal-kicker">设置 · 帮助 · 更新 · 诊断</div>
+          <div class="modal-kicker">设置 · 好友约局 · 帮助 · 更新 · 诊断</div>
           <div class="modal-title">设置与帮助</div>
         </div>
         <button type="button" class="modal-x" id="settingsClose" aria-label="关闭">✕</button>
@@ -301,6 +322,57 @@
             <button type="button" class="set-btn" id="rulesOpen2">玩法与规则</button>
           </div>
         </section>
+        <section class="set-sec set-friend" id="friendSec">
+          <div class="set-h"><span>好友约局</span><small>局数立即生效，规则类选项下一局生效；换三张与规则书里的规则模块是同一个开关；单机音效由顶部「音效」开关控制。</small></div>
+          <div class="set-frow">
+            <span class="set-fl">本场局数</span>
+            <div class="set-chips" id="friendMatchChips">
+              <button type="button" class="set-chip mini" data-friend="matchTotal" data-val="4">4 局<small>默认</small></button>
+              <button type="button" class="set-chip mini" data-friend="matchTotal" data-val="8">8 局</button>
+              <button type="button" class="set-chip mini" data-friend="matchTotal" data-val="16">16 局</button>
+              <button type="button" class="set-chip mini" data-friend="matchTotal" data-val="32">32 局</button>
+            </div>
+          </div>
+          <div class="set-frow">
+            <span class="set-fl">人数</span>
+            <div class="set-chips" id="friendPlayersChips">
+              <button type="button" class="set-chip mini" data-friend="twoPlayers" data-val="4">4 人<small>默认</small></button>
+              <button type="button" class="set-chip mini" data-friend="twoPlayers" data-val="2">2 人<small>仅血战 · 任意一家和牌立即结算</small></button>
+            </div>
+          </div>
+          <div class="set-frow">
+            <span class="set-fl">换三张</span>
+            <div class="set-chips" id="friendHuanChips">
+              <button type="button" class="set-chip mini" data-friend="huan" data-huan-variant="xuezhan" data-val="1">血战 · 开<small>默认 · 手动同花色 3 张</small></button>
+              <button type="button" class="set-chip mini" data-friend="huan" data-huan-variant="xuezhan" data-val="0">血战 · 关<small>不换牌</small></button>
+              <button type="button" class="set-chip mini" data-friend="huan" data-huan-variant="xueliu" data-val="1">血流 · 开<small>默认 · 手动任意 3 张</small></button>
+              <button type="button" class="set-chip mini" data-friend="huan" data-huan-variant="xueliu" data-val="0">血流 · 关<small>不换牌</small></button>
+              <button type="button" class="set-chip mini" data-friend="huan" data-huan-variant="jiajiang" data-val="1">夹江 · 开<small>默认 · 手动同花色 · 不含幺鸡</small></button>
+              <button type="button" class="set-chip mini" data-friend="huan" data-huan-variant="jiajiang" data-val="0">夹江 · 关<small>不换牌</small></button>
+            </div>
+          </div>
+          <div class="set-frow">
+            <span class="set-fl">血战规则</span>
+            <div class="set-chips" id="friendXuezhanChips">
+              <button type="button" class="set-chip mini" data-friend="gangMoney" data-val="1">刮风下雨<small>默认 · 杠钱开</small></button>
+              <button type="button" class="set-chip mini" data-friend="gangMoney" data-val="0">无刮风下雨<small>杠钱不计不退</small></button>
+              <button type="button" class="set-chip mini" data-friend="selfDrawAddBase" data-val="0">自摸不加底<small>默认</small></button>
+              <button type="button" class="set-chip mini" data-friend="selfDrawAddBase" data-val="1">自摸加底<small>自摸额外 +1 底</small></button>
+              <button type="button" class="set-chip mini" data-friend="tiandiHu" data-val="0">无天地胡<small>默认</small></button>
+              <button type="button" class="set-chip mini" data-friend="tiandiHu" data-val="1">天地胡<small>天胡 / 地胡 32 倍 · 受封顶</small></button>
+            </div>
+          </div>
+          <div class="set-frow">
+            <span class="set-fl">夹江规则</span>
+            <div class="set-chips" id="friendJiajiangChips">
+              <button type="button" class="set-chip mini" data-friend="diangangHuaPao" data-val="0">点杠花当自摸<small>默认</small></button>
+              <button type="button" class="set-chip mini" data-friend="diangangHuaPao" data-val="1">点杠花当点炮<small>只由点杠者付</small></button>
+              <button type="button" class="set-chip mini" data-friend="tiRob" data-val="1">提牌可抢胡<small>默认</small></button>
+              <button type="button" class="set-chip mini" data-friend="tiRob" data-val="0">提牌不可抢胡<small>关闭抢胡窗口</small></button>
+            </div>
+          </div>
+          <div class="set-note" id="friendNote">单机音效由顶部「音效」开关控制。局数立即生效；换三张（血战 / 血流 / 夹江，默认开，手动选牌）与规则书里的规则模块是同一个开关；人数（仅血战）、刮风下雨、自摸加底、天地胡、点杠花、提牌抢胡在下一局开始时生效。</div>
+        </section>
         <section class="set-sec">
           <div class="set-h"><span>本局操作</span><small>仅上手模式可用；认输后本局退出，不再摸打并按规则参与结算</small></div>
           <div class="set-actions">
@@ -308,14 +380,14 @@
           </div>
         </section>
         <section class="set-sec">
-          <div class="set-h"><span>版本与更新</span><small id="settingsVersion">版本 r18</small></div>
+          <div class="set-h"><span>版本与更新</span><small id="settingsVersion">版本 r19</small></div>
           <div class="set-actions">
             <button type="button" class="set-btn primary" id="checkUpdateBtn">检查更新</button>
             <button type="button" class="set-btn" id="clearCacheBtn">清缓存重载</button>
             <button type="button" class="set-btn" id="copyDiagBtn">复制诊断信息</button>
           </div>
           <div class="set-diag" id="diagInfo">正在收集诊断信息…</div>
-          <div class="set-note">更新后如果主屏幕图标仍是旧界面：删掉旧图标 → Safari 打开本页刷新两次（加载页显示版本 r18）→ 重新「添加到主屏幕」。</div>
+          <div class="set-note">更新后如果主屏幕图标仍是旧界面：删掉旧图标 → Safari 打开本页刷新两次（加载页显示版本 r19）→ 重新「添加到主屏幕」。</div>
         </section>
       </div>
     </div>
@@ -363,7 +435,7 @@
     <div class="loading-title">雀境</div>
     <div class="loading-text">摆桌 · 洗牌 · 入座</div>
     <div class="loading-bar"><i></i></div>
-    <div class="loading-ver">版本 r18</div>
+    <div class="loading-ver">版本 r19</div>
     <button type="button" class="loading-retry" id="loadingRetry" hidden>重新加载</button>
   </div>
 </div>
@@ -401,7 +473,7 @@
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       window.addEventListener('load', function () {
         var hadController = !!navigator.serviceWorker.controller;
-        navigator.serviceWorker.register('sw.js?r18', { updateViaCache: 'none' }).then(function (reg) {
+        navigator.serviceWorker.register('sw.js?r19', { updateViaCache: 'none' }).then(function (reg) {
           function activateWaiting(w) { if (!w) return; try { w.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {} }
           if (reg.waiting) activateWaiting(reg.waiting);
           reg.addEventListener('updatefound', function () {

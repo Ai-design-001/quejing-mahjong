@@ -1633,26 +1633,37 @@
     this.scene.add(this.tilesGroup);
 
     var built = this._buildWall(dice);
-    this.wallQueue = built.queue;
     this.breakPos = built.breakPos;
 
-    // 52 张起手牌：从开牌点开始按逆时针、每家 4 张一轮发出；手牌按牌码排序（方便看听张）
+    // 起手牌：从开牌点开始按逆时针、每家 4 张一轮发出；手牌按牌码排序（方便看听张）
+    // v7.2：2 人血战（deal.hands 中 inactive 座位为空数组）只发 active 两家的 13 张，
+    // 未发完的起手牌堆留在牌墙里 → 剩余 82 张；4 人时与原逻辑完全一致（52 张 / 墙 56 张）。
     var sortedKinds = [];
     for (var sp = 0; sp < 4; sp++) {
       sortedKinds.push((dealEv.hands[sp] || []).slice().sort(function (a, b) { return a - b; }));
     }
     var dealer = dealEv.dealer || 0;
+    var activeSeats = [];
+    for (var aj = 0; aj < 4; aj++) {
+      var aseat = (dealer + aj) % 4;
+      if (sortedKinds[aseat].length > 0) activeSeats.push(aseat);
+    }
+    if (!activeSeats.length) activeSeats = [dealer];
     var pending = [];
     var idx = 0;
     for (var wave = 0; wave < 13; wave++) {
-      for (var j = 0; j < 4; j++) {
-        var seat = (dealer + j) % 4;
+      for (var j = 0; j < activeSeats.length; j++) {
+        var seat = activeSeats[j];
+        if (wave >= sortedKinds[seat].length) continue;
         var tile = built.dealTiles[idx++];
+        if (!tile) break;
         this._setKind(tile, sortedKinds[seat][wave]);
         this.hand[seat].push(tile);
-        pending.push({ tile: tile, p: seat, i: wave });
+        pending.push({ tile: tile, p: seat, i: wave, wave: wave });
       }
     }
+    // 牌墙 = 起手牌堆里还没发出的牌（4 人时空）+ 其余牌墙；2 人时 = 26 + 56 = 82 张
+    this.wallQueue = built.dealTiles.slice(idx).concat(built.queue);
 
     // marker
     this.arrowVisible = true;
@@ -1699,11 +1710,18 @@
       return Promise.resolve();
     }
     var promises = [];
+    // 按「发牌轮次」分组：4 人时每轮 4 张，2 人时每轮 2 张（不能再用 i*4+j 取）
+    var waves = [];
+    for (var pi = 0; pi < pending.length; pi++) {
+      var wv = pending[pi].wave != null ? pending[pi].wave : Math.floor(pi / 4);
+      if (!waves[wv]) waves[wv] = [];
+      waves[wv].push(pending[pi]);
+    }
     function wave(i) {
-      if (token !== self._roundToken) return Promise.resolve();
-      for (var j = 0; j < 4; j++) {
-        var item = pending[i * 4 + j];
-        if (!item) continue;
+      if (token !== self._roundToken || i >= waves.length) return Promise.resolve();
+      var items = waves[i] || [];
+      for (var j = 0; j < items.length; j++) {
+        var item = items[j];
         var p = item.p;
         var to = self.handPose(p, item.i, 13);
         to.q = self._handFaceUp(p) ? self.quatUp[p] : self.quatDown[p];
@@ -1740,11 +1758,19 @@
       case 'win': return this._onWin(ev, state, token);
       case 'drawGame': return this._onDrawGame(ev, state, token);
       case 'settle': return this._onSettle(ev, state, token);
+      case 'huan': return this._onHuan(ev, state, token);
       case 'dingque':
         this.setSeatDingque(ev.player, ev.suit);
         return Promise.resolve();
       default: return Promise.resolve();
     }
+  };
+
+  // v7.2：换三张完成 → 4 家手牌同时交换。数量不变，按 state 重排牌面 / 位置；
+  // 2 人血战里 inactive 座位 0 张手牌也安全（长度相等直接跳过/空循环）。
+  MahjongScene.prototype._onHuan = function (ev, state, token) {
+    for (var p = 0; p < 4; p++) this._syncTilesFromState(p, state);
+    return Promise.resolve();
   };
 
   MahjongScene.prototype._relayoutHand = function (p, opts) {
@@ -1905,8 +1931,41 @@
     });
   };
 
+  // v7.2：提牌被抢胡 —— 回滚后提牌者手牌比 state 多一张“幺鸡”（被抢的真牌不进手牌）。
+  // 从 3D 手牌里删掉一张 kind=9 的 mesh（移出场景），交给 _syncTilesFromState 重排。
+  MahjongScene.prototype._dropOneHandMesh = function (p, kind) {
+    var arr = this.hand[p] || [];
+    var idx = -1;
+    for (var i = arr.length - 1; i >= 0; i--) {
+      if (arr[i].userData && arr[i].userData.kind === kind) { idx = i; break; }
+    }
+    if (idx < 0) return false;
+    var mesh = arr.splice(idx, 1)[0];
+    if (mesh.parent) mesh.parent.remove(mesh);
+    mesh.visible = false;
+    return true;
+  };
+
   MahjongScene.prototype._onWin = function (ev, state, token) {
     var self = this;
+    // v7.2：抢胡（提牌被抢）回滚：删掉提牌者手牌里多出来的一张幺鸡 mesh，再按 state 同步
+    // 手牌与副露（软副露恢复为带幺鸡），并补上被抢真牌在提牌者牌河里的那张牌。
+    if (ev.flags && ev.flags.tiRob && ev.from != null) {
+      var robP = ev.from;
+      this._dropOneHandMesh(robP, 9);
+      this._syncTilesFromState(robP, state);
+      var robPl = state && state.players && state.players[robP];
+      var stDisc = (robPl && robPl.discards) || [];
+      var haveDisc = (this.discardMeshes[robP] || []).length;
+      if (stDisc.length > haveDisc) {
+        var robTile = ev.tile != null ? ev.tile : stDisc[stDisc.length - 1];
+        var dm = this._makeTile(robTile);
+        var dslot = this.discardSlot(robP, stDisc.length - 1);
+        dm.position.set(dslot.x, dslot.y, dslot.z);
+        dm.quaternion.copy(this.quatUp[robP]);
+        this.discardMeshes[robP].push(dm);
+      }
+    }
     this.winner = ev.player;
     if (state && state.variant) {
       // 四川：赢家亮牌（血战退出后手牌留在桌上；血流继续）

@@ -168,6 +168,9 @@
     fourWild: true, goldHook: true, xianggong: false, settleCheck: true,
     cap: true, capValue: 0, flyClaim: true, haidi: true, huanSanZhang: true,
     menqing: false, noMinFan: true, surplusGangRefund: true,
+    // v7.2 好友约局选项（默认保持 r18 行为）
+    twoPlayers: false, gangMoney: true, selfDrawAddBase: false,
+    tiandiHu: false, diangangHuaPao: false, tiRob: true,
     // 旧版计分开关（保留键位以兼容旧配置；v7 起不再生效）
     chickenGift: false, freeCap: false
   };
@@ -751,7 +754,8 @@
     var roots = v.rootScope === 'concealed' ? countRootsConcealed(counts) : countRootsPhysical(counts, melds);
     var wc = variantId === 'jiajiang' ? countWildTiles(counts, melds) : 0;
     var selfDraw = !!opts.selfDraw;
-    var gangFlower = !!(selfDraw && opts.gangFlower);
+    // v7.2：点杠花当点炮时，牌虽为杠后补牌自摸，但按点炮结算，仍需计杠上花。
+    var gangFlower = !!(opts.gangFlower && (selfDraw || opts.gangFlowerPao));
     var gangPao = !!(opts.gangPao && !selfDraw);
     var qiangGang = !!(opts.qiangGang && !selfDraw);
     var seaFloor = !!(opts.seaFloor && selfDraw);
@@ -784,6 +788,19 @@
     // ===== 血战到底：倍数制 =====
     // 基本倍数 ×（清一色4 / 根2 / 抢杠2 / 杠上花2 / 杠上炮2 / 海底2）× 自摸+1，封顶为倍数。
     if (variantId === 'xuezhan') {
+      // v7.2 好友约局：天地胡按 6 番（32 倍）特殊牌型，不叠加其他牌型/加番，仍受封顶。
+      if (ruleOn('tiandiHu') && (tianHu || diHu)) {
+        var tdName = tianHu ? '天胡' : '地胡';
+        var tdRaw = 32;
+        var tdMax = maxFanFor(v);
+        var tdFan = tdRaw > tdMax ? tdMax : tdRaw;
+        return {
+          patterns: [{ name: tdName, mult: 32 }], rawFan: tdRaw, fan: tdFan,
+          points: scoreMoneyFor(v, tdFan), mult: tdFan, rawMult: tdRaw,
+          shape: tdName, operation: tdName, baseMult: 32, extraMult: 1,
+          baseFan: 32, extraFan: 0, selfDrawBonus: 0, rawMult2: tdRaw, scoreMode: 'mult'
+        };
+      }
       var xc = [];
       if (standardOk) {
         if (mc === 4) {
@@ -812,7 +829,9 @@
       if (seaFloor && ruleOn('haidi')) { xPatterns.push({ name: '海底捞月', mult: 2 }); xProd *= 2; }
       if (seaPao && ruleOn('haidi')) { xPatterns.push({ name: '海底炮', mult: 2 }); xProd *= 2; }
       if (selfDraw) xPatterns.push({ name: '自摸', fan: 1 });
-      var xRaw = xb.val * xProd + (selfDraw ? 1 : 0);
+      var selfBaseBonus = (selfDraw && ruleOn('selfDrawAddBase')) ? 1 : 0;
+      if (selfBaseBonus) xPatterns.push({ name: '自摸加底', fan: 1 });
+      var xRaw = xb.val * xProd + (selfDraw ? 1 : 0) + selfBaseBonus;
       if (xRaw < minFanFor(v) && !opts.ignoreMinFan) return null;
       var xMax = maxFanFor(v);
       var xFan = xRaw > xMax ? xMax : xRaw;
@@ -820,7 +839,7 @@
       return {
         patterns: xPatterns, rawFan: xRaw, fan: xFan, points: xPts,
         mult: xFan, rawMult: xRaw, shape: xb.name, operation: opName,
-        baseMult: xb.val, extraMult: xProd, baseFan: xb.val, extraFan: xProd - 1, selfDrawBonus: selfDraw ? 1 : 0,
+        baseMult: xb.val, extraMult: xProd, baseFan: xb.val, extraFan: xProd - 1, selfDrawBonus: (selfDraw ? 1 : 0) + selfBaseBonus,
         rawMult2: xRaw, scoreMode: 'mult'
       };
     }
@@ -1110,6 +1129,7 @@
     var total = 0, detail = [];
     for (var o = 0; o < 4; o++) {
       if (o === p) continue;
+      if (state.players[o] && state.players[o].inactive) continue;
       var th = opponentThreat(state, o);
       if (th <= 0) continue;
       var dg = tileDanger(state, o, k);
@@ -1423,6 +1443,8 @@
     this._replacement = false;          // 下一次摸牌是否杠后补牌
     this._lastDrawnTile = null;
     this._lastDrawWasReplacement = false;
+    this._lastReplacementSource = null;
+    this._lastReplacementFrom = null;
     this._forcedDiscard = null;         // 四川未使用（保留字段便于与推倒胡对照）
     this._pending = null;
     this._resolveCtx = null;
@@ -1431,6 +1453,9 @@
     this._nextAfterWin = null;          // 和牌事件之后下一事件要切换到的 {turn, phase}
     this._settlePending = false;        // 血战 3 家已和：下一次 next() 直接 settle
     this._dingqueNext = 0;              // 定缺进行到第几家（0..4）
+    this._huanPlan = null;              // v7.2：手动换三张计划
+    this._tiRob = null;                 // v7.2：提牌抢胡窗口
+    this._pendingWinTiRob = false;
 
     this._manual = [false, false, false, false];
     this.manualSeats = [];
@@ -1456,7 +1481,9 @@
     var round = this._round;
     var roundWind = Math.floor((round - 1) / 4) % 4;
     var handNo = ((round - 1) % 4) + 1;
-    var dealer = (round - 1) % 4;
+    // v7.2：血战 2 人对局只有 0/1 两个 active 座位；其余座位标记 inactive（won=true 便于复用跳过逻辑）。
+    var twoP = !!(this.variant === 'xuezhan' && ruleOn('twoPlayers'));
+    var dealer = (round - 1) % (twoP ? 2 : 4);
     this.round = round;
     this.roundWind = roundWind;
     this.handNo = handNo;
@@ -1481,23 +1508,35 @@
         discards: [],
         score: this._scores[p],
       dingque: null,
-      won: false,
-      winCount: 0,
-      xianggong: null,
+        won: false,
+        winCount: 0,
+        inactive: false,
+        xianggong: null,
       surrendered: false,
       xueliuMustDiscard: null,
       forbidDiscard: null
       });
     }
+    if (twoP) {
+      for (p = 2; p < 4; p++) {
+        players[p].inactive = true;
+        players[p].won = true;
+        players[p].dingque = 0;
+      }
+    }
     // 轮流发牌，每家 13 张 → 牌墙剩 56 张
     for (n = 0; n < 13; n++) {
-      for (p = 0; p < 4; p++) players[p].hand.push(this._wall.pop());
+      for (p = 0; p < 4; p++) {
+        if (twoP && p >= 2) continue;
+        players[p].hand.push(this._wall.pop());
+      }
     }
     for (p = 0; p < 4; p++) players[p].hand.sort(function (a, b) { return a - b; });
 
-    // v7.0 换三张：夹江/血战必须同花色 3 张；血流任意 3 张；方向随机（顺/逆/对家）。
-    // 人类座位暂由系统按「最多花色 + 最低留牌价值」自动选牌；AI 同。
+    // v7.2 换三张：夹江/血战必须同花色 3 张；血流任意 3 张；方向随机（顺/逆/对家）。
+    // 手动座位（manualSeats）不再自动换牌：先出 huan 决策，全部选择后再统一交换。
     var huanInfo = null;
+    var huanPlan = null;
     if (ruleOn('huanSanZhang')) {
       var huanDirs = ['clockwise', 'counterclockwise', 'opposite'];
       var huanOffsets = [3, 1, 2]; // 座位顺序 0→1→2→3 是逆时针：顺=上家(-1)，逆=下家(+1)，对家(+2)
@@ -1506,13 +1545,17 @@
       if (di > 2) di = 2;
       var direction = huanDirs[di];
       var offset = huanOffsets[di];
+      var activeSeats = twoP ? [0, 1] : [0, 1, 2, 3];
+      var sameSuit = this.variant !== 'xueliu';
+      var excludeWild = this.variant === 'jiajiang';
       var give = [[], [], [], []];
       var huanSuits = [null, null, null, null];
-      for (p = 0; p < 4; p++) {
+      for (var asi = 0; asi < activeSeats.length; asi++) {
+        p = activeSeats[asi];
         var hcnt = countsOf(players[p].hand);
         if (this.variant === 'jiajiang') hcnt[WILD_KIND] = 0; // 幺鸡不参与换牌
         var pool = [];
-        if (this.variant === 'xueliu') {
+        if (!sameSuit) {
           for (var hk = 0; hk < PLAY_KINDS; hk++) {
             var hc = hcnt[hk] || 0;
             for (var hz = 0; hz < hc; hz++) pool.push(hk);
@@ -1539,19 +1582,35 @@
         });
         for (var ht = 0; ht < 3; ht++) give[p].push(pool[ht]);
       }
-      for (p = 0; p < 4; p++) {
-        var hTo = (p + offset) % 4;
-        for (var hu = 0; hu < 3; hu++) {
-          removeOneFromHand(players[p].hand, give[p][hu]);
-          insertSorted(players[hTo].hand, give[p][hu]);
-        }
+      var manualHuan = [];
+      for (var mq = 0; mq < this.manualSeats.length; mq++) {
+        if (activeSeats.indexOf(this.manualSeats[mq]) >= 0) manualHuan.push(this.manualSeats[mq]);
       }
-      for (p = 0; p < 4; p++) players[p].hand.sort(function (a, b) { return a - b; });
-      huanInfo = {
-        suits: huanSuits, direction: direction, offset: offset,
-        given: give.map(function (arr) { return arr.slice(); }),
-        auto: true
-      };
+      if (manualHuan.length) {
+        huanInfo = {
+          suits: huanSuits, direction: direction, offset: offset, given: [[], [], [], []],
+          auto: false, pending: true, twoPlayers: twoP, sameSuit: sameSuit, excludeWild: excludeWild
+        };
+        huanPlan = {
+          seats: activeSeats, autoGive: give, suits: huanSuits, direction: direction, offset: offset,
+          queue: manualHuan.slice(), chosen: {}, twoPlayers: twoP, sameSuit: sameSuit, excludeWild: excludeWild
+        };
+      } else {
+        for (var ai = 0; ai < activeSeats.length; ai++) {
+          p = activeSeats[ai];
+          var hTo = twoP ? (1 - p) : ((p + offset) % 4);
+          for (var hu = 0; hu < 3; hu++) {
+            removeOneFromHand(players[p].hand, give[p][hu]);
+            insertSorted(players[hTo].hand, give[p][hu]);
+          }
+        }
+        for (p = 0; p < 4; p++) players[p].hand.sort(function (a, b) { return a - b; });
+        huanInfo = {
+          suits: huanSuits, direction: direction, offset: offset,
+          given: give.map(function (arr) { return arr.slice(); }),
+          auto: true, twoPlayers: twoP, sameSuit: sameSuit, excludeWild: excludeWild
+        };
+      }
     }
 
     this.state = {
@@ -1561,19 +1620,23 @@
       handNo: handNo,
       dealer: dealer,
       turn: 0,                 // 定缺从 0 号位开始
-      phase: 'dingque',
+      phase: huanPlan ? 'huan' : 'dingque',
       wallCount: this._wall.length,
       players: players,
       lastDiscard: null,
       winners: [],
       lastWin: null,
-      huanSanZhang: huanInfo
+      huanSanZhang: huanInfo,
+      twoPlayers: twoP
     };
+    this._huanPlan = huanPlan;
 
     this._ended = false;
     this._replacement = false;
     this._lastDrawnTile = null;
     this._lastDrawWasReplacement = false;
+    this._lastReplacementSource = null;
+    this._lastReplacementFrom = null;
     this._forcedDiscard = null;
     this._pending = null;
     this._resolveCtx = null;
@@ -1590,6 +1653,8 @@
     this._pendingWinFrom = null;
     this._pendingWinTile = null;
     this._pendingWinQiangGang = false;
+    this._pendingWinTiRob = false;
+    this._tiRob = null;
     this._robbedBuGang = false;
     this._settleByWall = false;
     this._gangPays = [];
@@ -1615,6 +1680,7 @@
       hands: players.map(function (pl) { return pl.hand.slice(); }),
       scores: this._scores.slice(),
       huanSanZhang: huanInfo,
+      twoPlayers: twoP,
       fourWild: dealFourWild
     };
   };
@@ -1636,10 +1702,24 @@
       if (!s || this._ended) return null;
     }
 
+    // v7.2：提牌抢胡窗口（在触发提牌的 draw / peng 事件之后、下一步行动之前）。
+    if (this._tiRob) {
+      var evRob = this._continueTiRob();
+      if (evRob) return evRob;
+    }
+
+    // v7.2：手动换三张（所有手动座位提交完才统一交换）。
+    if (s.phase === 'huan') {
+      var evHuan = this._huanNextEvent();
+      if (evHuan) return evHuan;
+      s = this.state;
+      if (!s || this._ended) return null;
+    }
+
     // v5.0：一炮多响 / 一炮多抢杠 —— 依次发出其余和牌者
     if (this._pendingWinSeats && this._pendingWinSeats.length) {
       var nextWin = this._pendingWinSeats.shift();
-      var evNextWin = this._emitWinS(nextWin, this._pendingWinFrom, this._pendingWinTile, false, { qiangGang: this._pendingWinQiangGang });
+      var evNextWin = this._emitWinS(nextWin, this._pendingWinFrom, this._pendingWinTile, false, { qiangGang: this._pendingWinQiangGang, tiRob: this._pendingWinTiRob });
       evNextWin.moreWinners = this._pendingWinSeats.length;
       return evNextWin;
     }
@@ -1653,6 +1733,7 @@
     if (this._settlePending) return this._settleEvent();
 
     if (s.phase === 'dingque') {
+      while (this._dingqueNext < 4 && s.players[this._dingqueNext] && s.players[this._dingqueNext].inactive) this._dingqueNext++;
       if (this._dingqueNext >= 4) { s.phase = 'draw'; s.turn = s.dealer; }
       else return this._dingqueEvent();
     }
@@ -1750,15 +1831,15 @@
   };
 
   /**
-   * 自动提牌（简化版）：夹江玩家有软副露（含癞子的碰/杠）且手牌中有该组的非癞子牌时，
+   * 自动提牌：夹江玩家有软副露（含癞子的碰/杠）且手牌中有该组的非癞子牌时，
    * 把癞子从副露提回手牌、用真牌补进副露；可连续提，直到无牌可提。
-   * 说明：当前为自动执行；「提牌时可被抢胡」的抢牌窗口尚未实现（见 README / 报告）。
+   * 返回 { count, steps:[{mi,kind}] }，供「提牌可被抢胡」窗口按步骤回滚。
    */
   Game.prototype._autoTiS = function (p) {
     if (this.variant !== 'jiajiang' || !ruleOn('swapWild')) return null;
     var s = this.state, pl = s.players[p];
     if (!pl || pl.surrendered) return null;
-    var moved = 0;
+    var moved = 0, steps = [];
     for (var pass = 0; pass < 8; pass++) {
       var c = countsOf(pl.hand);
       var done = false;
@@ -1779,12 +1860,119 @@
         insertSorted(pl.hand, WILD_KIND);
         if (md.tiles.indexOf(WILD_KIND) < 0) delete md.fly;
         moved++;
+        steps.push({ mi: mi, kind: kind });
         done = true;
         break;
       }
       if (!done) break;
     }
-    return moved ? { count: moved } : null;
+    return moved ? { count: moved, steps: steps } : null;
+  };
+
+  /**
+   * v7.2：提牌抢胡窗口。提牌完成后，按提牌步骤顺序找到第一张有人能胡的真牌；
+   * 有则建立窗口（AI 自动接受，手动座位给出 胡/过 决策）。不满足条件直接返回。
+   */
+  Game.prototype._startTiRobWindowS = function (p, tiInfo) {
+    if (this.variant !== 'jiajiang' || !ruleOn('tiRob')) return;
+    if (!tiInfo || !tiInfo.steps || !tiInfo.steps.length) return;
+    var s = this.state, v = VARIANTS[this.variant];
+    // 提牌者摸牌后若本身已可自摸和牌，自摸优先，不进入抢胡窗口（杠后补牌提牌同样适用）。
+    if (this._winCheck) {
+      var selfFlags = this._winFlagsS(p, null, this._lastDrawnTile, true);
+      if (computeFan(countsOf(s.players[p].hand), s.players[p].melds, this.variant, selfFlags)) return;
+    }
+    for (var k = 0; k < tiInfo.steps.length; k++) {
+      var kind = tiInfo.steps[k].kind;
+      var cands = [];
+      for (var off = 1; off < 4; off++) {
+        var q = (p + off) % 4;
+        if (q === p) continue;
+        if (s.players[q].surrendered) continue;
+        if (v.exitOnWin && (s.players[q].won || s.players[q].inactive)) continue;
+        if (this._canRonS(q, kind, { from: p, qiangGang: true, tiRob: true })) cands.push(q);
+      }
+      if (cands.length) {
+        this._tiRob = {
+          player: p, steps: tiInfo.steps, robIndex: k, tile: kind,
+          candidates: cands, asked: [false, false, false, false],
+          winDecided: [false, false, false, false], winAccepted: [false, false, false, false]
+        };
+        return;
+      }
+    }
+  };
+
+  /** 抢胡成立：回滚被抢步骤及之后的提牌；被抢的真牌不回到提牌者手牌。 */
+  Game.prototype._undoTiForRobS = function (p, steps, robIndex) {
+    var s = this.state, pl = s.players[p];
+    for (var i = steps.length - 1; i >= robIndex; i--) {
+      var step = steps[i];
+      var md = pl.melds[step.mi];
+      if (!md) continue;
+      var idx = md.tiles.indexOf(step.kind);
+      if (idx < 0) continue;
+      md.tiles[idx] = WILD_KIND;
+      md.fly = true;
+      removeOneFromHand(pl.hand, WILD_KIND);
+      if (i > robIndex) insertSorted(pl.hand, step.kind);
+    }
+    pl.hand.sort(function (a, b) { return a - b; });
+  };
+
+  /** 手动座位的提牌抢胡决策（kind 仍为 claim，tiRob=true；只允许 胡/过）。 */
+  Game.prototype._presentTiRobDecisionS = function (q, from, tile) {
+    var fanInfo = this._ronInfoS(q, tile, { from: from, qiangGang: true, tiRob: true });
+    var options = {
+      canWin: true, canPeng: false, canGang: false, canPass: true, tiRob: true,
+      fan: fanInfo ? fanInfo.fan : null
+    };
+    var recommendAction = { type: 'claim', claim: 'win' };
+    return this._setPending({
+      kind: 'tirob', player: q, from: from, tile: tile,
+      options: options, recommendAction: recommendAction,
+      event: {
+        type: 'decision', kind: 'claim', tiRob: true, player: q, from: from, tile: tile,
+        options: options, recommendAction: recommendAction
+      }
+    });
+  };
+
+  /** 推进抢胡窗口：AI 自动接受；手动座位逐个询问；全部过则保留提牌。 */
+  Game.prototype._continueTiRob = function () {
+    var ctx = this._tiRob;
+    if (!ctx) return null;
+    var s = this.state, i, q;
+    for (i = 0; i < ctx.candidates.length; i++) {
+      q = ctx.candidates[i];
+      if (ctx.winDecided[q]) continue;
+      if (this._manual[q]) {
+        if (ctx.asked[q]) continue;
+        ctx.asked[q] = true;
+        return this._presentTiRobDecisionS(q, ctx.player, ctx.tile);
+      }
+      ctx.winDecided[q] = true;
+      ctx.winAccepted[q] = true;
+    }
+    var accepted = [];
+    for (i = 0; i < ctx.candidates.length; i++) {
+      q = ctx.candidates[i];
+      if (ctx.winAccepted[q]) accepted.push(q);
+    }
+    if (!ruleOn('multiWin')) accepted = accepted.slice(0, 1);
+    this._tiRob = null;
+    if (!accepted.length) return null;
+    this._undoTiForRobS(ctx.player, ctx.steps, ctx.robIndex);
+    // 被抢的提牌真牌按“离手”记入提牌者牌河，保证牌张守恒（手牌/副露/牌河/牌墙=108）。
+    s.players[ctx.player].discards.push(ctx.tile);
+    if (accepted.length > 1) {
+      this._pendingWinSeats = accepted.slice(1);
+      this._pendingWinFrom = ctx.player;
+      this._pendingWinTile = ctx.tile;
+      this._pendingWinQiangGang = true;
+      this._pendingWinTiRob = true;
+    }
+    return this._emitWinS(accepted[0], ctx.player, ctx.tile, false, { qiangGang: true, tiRob: true });
   };
 
   /** 认输：该玩家退出所有摸打/副露/收付，直到本局结束。 */
@@ -1844,6 +2032,89 @@
       s.turn = p + 1;
     }
     return { type: 'dingque', player: p, suit: suit };
+  };
+
+  /* ----------------------------- v7.2：手动换三张 ----------------------------- */
+  Game.prototype._huanNextEvent = function () {
+    var plan = this._huanPlan;
+    var s = this.state;
+    if (!plan) { s.phase = 'dingque'; return null; }
+    if (plan.queue.length) {
+      var p = plan.queue[0];
+      var rec = (plan.autoGive[p] || []).slice();
+      var options = {
+        need: 3, sameSuit: plan.sameSuit, excludeWild: plan.excludeWild,
+        suits: plan.sameSuit ? [0, 1, 2] : null,
+        direction: plan.direction, offset: plan.offset, twoPlayers: plan.twoPlayers,
+        recommend: rec.slice()
+      };
+      var recommendAction = { type: 'huan', tiles: rec.slice() };
+      return this._setPending({
+        kind: 'huan', player: p, options: options, recommendAction: recommendAction,
+        event: { type: 'decision', kind: 'huan', player: p, options: options, recommendAction: recommendAction }
+      });
+    }
+    return this._applyHuanPlanS();
+  };
+
+  Game.prototype._applyHuanPlanS = function () {
+    var plan = this._huanPlan;
+    var s = this.state;
+    if (!plan) return null;
+    var gives = [[], [], [], []];
+    var i, p;
+    for (i = 0; i < plan.seats.length; i++) {
+      p = plan.seats[i];
+      gives[p] = plan.chosen[p] ? plan.chosen[p].slice() : (plan.autoGive[p] || []).slice();
+    }
+    for (i = 0; i < plan.seats.length; i++) {
+      p = plan.seats[i];
+      for (var t = 0; t < 3; t++) {
+        if (!removeOneFromHand(s.players[p].hand, gives[p][t])) throw new Error('换三张：手牌数量不足（内部错误）');
+      }
+    }
+    for (i = 0; i < plan.seats.length; i++) {
+      p = plan.seats[i];
+      var to = plan.twoPlayers ? (1 - p) : ((p + plan.offset) % 4);
+      for (var u = 0; u < 3; u++) insertSorted(s.players[to].hand, gives[p][u]);
+    }
+    for (p = 0; p < 4; p++) s.players[p].hand.sort(function (a, b) { return a - b; });
+    s.huanSanZhang = {
+      suits: plan.suits, direction: plan.direction, offset: plan.offset,
+      given: gives, auto: false, twoPlayers: plan.twoPlayers,
+      sameSuit: plan.sameSuit, excludeWild: plan.excludeWild
+    };
+    s.phase = 'dingque';
+    this._dingqueNext = 0;
+    this._huanPlan = null;
+    var four = this._checkFourWild();
+    return {
+      type: 'huan', direction: plan.direction, offset: plan.offset, suits: plan.suits,
+      given: gives, hands: s.players.map(function (pl) { return pl.hand.slice(); }),
+      auto: false, twoPlayers: plan.twoPlayers, fourWild: four
+    };
+  };
+
+  Game.prototype._validateHuanTilesS = function (p, tiles) {
+    var plan = this._huanPlan;
+    if (!plan) throw new Error('当前没有换三张计划');
+    if (!Array.isArray(tiles) || tiles.length !== 3) throw new Error('换三张必须正好选 3 张牌');
+    var c = countsOf(this.state.players[p].hand);
+    var want = {};
+    for (var i = 0; i < 3; i++) {
+      var k = Number(tiles[i]);
+      if (!isFinite(k) || Math.floor(k) !== k || k < 0 || k >= PLAY_KINDS) throw new Error('换三张牌非法: ' + tiles[i]);
+      want[k] = (want[k] || 0) + 1;
+      if ((c[k] || 0) < want[k]) throw new Error('换三张：手牌里没有足够的 ' + (E.KIND_NAMES[k] || k));
+      if (plan.excludeWild && k === WILD_KIND) throw new Error('换三张：幺鸡不能参与换牌');
+    }
+    if (plan.sameSuit) {
+      var suit0 = Math.floor(Number(tiles[0]) / 9);
+      for (var j = 1; j < 3; j++) {
+        if (Math.floor(Number(tiles[j]) / 9) !== suit0) throw new Error('换三张：必须选同一花色的 3 张牌');
+      }
+    }
+    return true;
   };
 
   Game.prototype._dingqueEvent = function () {
@@ -1906,6 +2177,8 @@
     s.lastDiscard = null;
     var replacement = this._replacement;
     this._replacement = false;
+    this._lastReplacementFrom = replacement ? this._lastReplacementSource : null;
+    this._lastReplacementSource = null;
     this._lastDrawnTile = tile;
     this._lastDrawBeforeWild = beforeWild;
     this._lastDrawWasReplacement = replacement;
@@ -1914,6 +2187,7 @@
     this._resolveCtx = null;
     this._winCheck = true; // 摸牌之后才允许自动自摸和牌
     var four = this._checkFourWild();
+    if (tiDraw) this._startTiRobWindowS(p, tiDraw);
     return { type: 'draw', player: p, tile: tile, replacement: replacement, wallCount: s.wallCount, swapWild: swapWild, swapTile: swapWild ? tile : null, fourWild: four, ti: tiDraw || undefined };
   };
 
@@ -2035,15 +2309,18 @@ Game.prototype._doAnGangS = function (p, t) {
   pl.forbidDiscard = null;
   if (this._passLock) this._passLock[p] = null;
   // 暗杠 2 倍底注：血流向其他三家收；血战/夹江向其他未胡牌且未认输的玩家收。
+  var gm = this.variant !== 'xuezhan' || ruleOn('gangMoney');
   var pay = 2;
   var payers = [];
-  for (i = 0; i < 4; i++) {
-    if (i === p) continue;
-    if (this.variant !== 'xueliu' && (s.players[i].won || s.players[i].surrendered)) continue;
-    payers.push(i);
-    this._scores[i] -= pay; this._scores[p] += pay;
-    s.players[i].score = this._scores[i];
-    this._recordGangPay(i, p, pay, 'an');
+  if (gm) {
+    for (i = 0; i < 4; i++) {
+      if (i === p) continue;
+      if (this.variant !== 'xueliu' && (s.players[i].won || s.players[i].surrendered)) continue;
+      payers.push(i);
+      this._scores[i] -= pay; this._scores[p] += pay;
+      s.players[i].score = this._scores[i];
+      this._recordGangPay(i, p, pay, 'an');
+    }
   }
   s.players[p].score = this._scores[p];
   this._lastDrawnTile = null;
@@ -2107,7 +2384,8 @@ Game.prototype._doBuGangS = function (p, mi, t) {
   md.type = 'gang';
   md.tiles.push(t);
   this._claimCount = (this._claimCount || 0) + 1;
-  var tiBu = this._autoTiS(p);
+  // v7.2：补杠后的提牌延后到补牌摸入后执行（摸牌事件里统一做，可被抢胡）。
+  var tiBu = null;
   pl.xueliuMustDiscard = null;
   pl.forbidDiscard = null;
   if (this._passLock) this._passLock[p] = null;
@@ -2123,6 +2401,7 @@ Game.prototype._doBuGangS = function (p, mi, t) {
     // 血战：向其他未胡牌且未认输的玩家收。
     for (i = 0; i < 4; i++) if (i !== p && !s.players[i].won && !s.players[i].surrendered) payers.push(i);
   }
+  if (this.variant === 'xuezhan' && !ruleOn('gangMoney')) payers = [];
   var deltas = [0, 0, 0, 0];
   for (i = 0; i < payers.length; i++) {
     var fromQ = payers[i];
@@ -2240,7 +2519,7 @@ Game.prototype._discardEvent = function () {
     var pl = s.players[playerIdx];
     var gangFlower = !!(selfDraw && this._lastDrawWasReplacement);
     var tianHu = !!(selfDraw && playerIdx === s.dealer && this._drawCounts[playerIdx] === 1 && this._claimCount === 0);
-    var diHu = !!(!selfDraw && playerIdx !== s.dealer && from === s.dealer && this._discardCount === 1 && this._claimCount === 0 && pl.melds.length === 0);
+    var diHu = !!(!selfDraw && playerIdx !== s.dealer && from === s.dealer && this._discardCount === 1 && this._claimCount === 0 && pl.melds.length === 0 && !(special && special.tiRob));
     var qiangGang = !!(!selfDraw && (this._robbedBuGang || (special && special.qiangGang)));
     var gangPao = !!(!selfDraw && this._lastDiscardAfterGang && !qiangGang);
     var seaFloor = !!(selfDraw && s.wallCount === 0);
@@ -2248,7 +2527,7 @@ Game.prototype._discardEvent = function () {
     return {
       selfDraw: !!selfDraw, gangFlower: gangFlower, dingque: pl.dingque,
       gangPao: gangPao, qiangGang: qiangGang, seaFloor: seaFloor, seaPao: seaPao,
-      tianHu: tianHu && this.variant === 'jiajiang', diHu: diHu && this.variant === 'jiajiang'
+      tianHu: tianHu, diHu: diHu
     };
   };
 
@@ -2334,6 +2613,9 @@ Game.prototype._discardEvent = function () {
     if (s.wallCount > 0 && !isMissingTileKind(tile, pl.dingque, this.variant)) {
       opts.canPeng = this._canClaimS(q, tile, 'peng');
       opts.canGang = this._canClaimS(q, tile, 'gang');
+      // v7.2：该碰/杠是否为软副露（带幺鸡），供 UI 显示 软碰/软杠 或 硬碰/硬杠。
+      opts.pengFly = !!(opts.canPeng && this._claimInfoS(q, tile, 'peng').fly);
+      opts.gangFly = !!(opts.canGang && this._claimInfoS(q, tile, 'gang').fly);
     }
     if (opts.canWin) {
       // 血战：牌墙剩余 ≤4 张时能胡必胡；血流：非首次胡牌能胡必胡。
@@ -2538,6 +2820,7 @@ Game.prototype._discardEvent = function () {
         this._pendingWinFrom = discarder;
         this._pendingWinTile = tile;
         this._pendingWinQiangGang = !!this._robbedBuGang;
+        this._pendingWinTiRob = false;
       }
       return this._emitWinS(accepted[0], discarder, tile, false);
     }
@@ -2669,7 +2952,8 @@ Game.prototype._discardEvent = function () {
     if (this._passLock) this._passLock[q] = null;
     this._justPeng = (claim === 'peng');
     if (claim === 'peng') qP.forbidDiscard = tile; // 碰后不能马上打刚碰的这张
-    var tiClaim = this._autoTiS(q);
+    // v7.2：直杠后的提牌延后到补牌摸入后执行；碰后立即提牌并可被抢胡。
+    var tiClaim = claim === 'peng' ? this._autoTiS(q) : null;
     if (tiClaim) meld.tiles = qP.melds[qP.melds.length - 1].tiles.slice();
 
     this._pending = null;
@@ -2681,24 +2965,29 @@ Game.prototype._discardEvent = function () {
 
     if (claim === 'gang') {
       // 直杠：血流 1 倍底注；血战/夹江 2 倍底注，向点杠玩家收
+      var gm = this.variant !== 'xuezhan' || ruleOn('gangMoney');
       var bonus = this.variant === 'xueliu' ? 1 : 2;
-      this._scores[discarder] -= bonus;
-      this._scores[q] += bonus;
-      s.players[discarder].score = this._scores[discarder];
-      s.players[q].score = this._scores[q];
-      this._recordGangPay(discarder, q, bonus, 'direct');
+      if (gm) {
+        this._scores[discarder] -= bonus;
+        this._scores[q] += bonus;
+        s.players[discarder].score = this._scores[discarder];
+        s.players[q].score = this._scores[q];
+        this._recordGangPay(discarder, q, bonus, 'direct');
+      }
       var fourG = this._checkFourWild();
       s.phase = 'draw';
       this._replacement = true;
+      this._lastReplacementSource = { kind: 'direct', from: discarder };
       this._skipAutoWin = false;
       this._winCheck = false;
       var evG = {
         type: 'claim', player: q, claim: 'gang', tile: tile, from: discarder,
-        tiles: qP.melds[qP.melds.length - 1].tiles.slice(), gangBonus: { from: discarder, to: q, points: bonus },
+        tiles: qP.melds[qP.melds.length - 1].tiles.slice(),
         ti: tiClaim || undefined,
-        deltas: (function () { var d = [0, 0, 0, 0]; d[discarder] -= bonus; d[q] += bonus; return d; })(),
+        deltas: (function () { var d = [0, 0, 0, 0]; if (gm) { d[discarder] -= bonus; d[q] += bonus; } return d; })(),
         scores: this._scores.slice(), wallCount: s.wallCount, fly: fly ? true : undefined, fourWild: fourG
       };
+      if (gm) evG.gangBonus = { from: discarder, to: q, points: bonus };
       return evG;
     }
     var fourP = this._checkFourWild();
@@ -2710,6 +2999,7 @@ Game.prototype._discardEvent = function () {
       type: 'claim', player: q, claim: 'peng', tile: tile, from: discarder, tiles: qP.melds[qP.melds.length - 1].tiles.slice(),
       fly: fly ? true : undefined, fourWild: fourP, ti: tiClaim || undefined
     };
+    if (claim === 'peng' && tiClaim) this._startTiRobWindowS(q, tiClaim);
     return evP;
   };
 
@@ -2729,20 +3019,29 @@ Game.prototype._emitWinS = function (playerIdx, from, tile, selfDraw, special) {
     var v = VARIANTS[this.variant];
     var pl = s.players[playerIdx];
     var i;
+    special = special || {};
+    var selfDrawRaw = !!selfDraw;
     var winCounts = countsOf(pl.hand);
-    if (!selfDraw) winCounts[tile] += 1;
-    var gangFlower = !!(selfDraw && this._lastDrawWasReplacement);
-    var tianHu = !!(selfDraw && playerIdx === s.dealer && this._drawCounts[playerIdx] === 1 && this._claimCount === 0);
-    // v7：地胡 = 闲家胡庄家打出的第 1 张牌，且此前没有任何吃/碰/杠
-    var diHu = !!(!selfDraw && playerIdx !== s.dealer && from === s.dealer && this._discardCount === 1 && this._claimCount === 0 && pl.melds.length === 0);
-    var qiangGang = !!(!selfDraw && (this._robbedBuGang || (special && special.qiangGang)));
-    var gangPao = !!(!selfDraw && this._lastDiscardAfterGang && !qiangGang);
-    var seaFloor = !!(selfDraw && s.wallCount === 0);
-    var seaPao = !!(!selfDraw && s.wallCount === 0 && !qiangGang);
+    if (!selfDrawRaw) winCounts[tile] += 1;
+    // v7.2：点杠花当点炮（仅夹江，直杠后的补牌自摸）
+    var diangangHuaPao = !!(selfDrawRaw && this.variant === 'jiajiang' && ruleOn('diangangHuaPao') &&
+      this._lastDrawWasReplacement && this._lastReplacementFrom &&
+      this._lastReplacementFrom.kind === 'direct' && this._lastReplacementFrom.from != null);
+    var fromEff = selfDrawRaw ? (diangangHuaPao ? this._lastReplacementFrom.from : from) : from;
+    var winSelf = selfDrawRaw && !diangangHuaPao;
+    var tiRob = !!special.tiRob;
+    var gangFlower = !!((selfDrawRaw && this._lastDrawWasReplacement) || diangangHuaPao);
+    var tianHu = !!(selfDrawRaw && !diangangHuaPao && playerIdx === s.dealer && this._drawCounts[playerIdx] === 1 && this._claimCount === 0);
+    // v7：地胡 = 闲家胡庄家打出的第 1 张牌，且此前没有任何吃/碰/杠；抢胡/点杠花不算
+    var diHu = !!(!selfDrawRaw && !tiRob && playerIdx !== s.dealer && fromEff === s.dealer && this._discardCount === 1 && this._claimCount === 0 && pl.melds.length === 0);
+    var qiangGang = !!(!selfDrawRaw && (this._robbedBuGang || (special && special.qiangGang)));
+    var gangPao = !!(!selfDrawRaw && this._lastDiscardAfterGang && !qiangGang && !tiRob);
+    var seaFloor = !!(winSelf && s.wallCount === 0);
+    var seaPao = !!(!winSelf && s.wallCount === 0 && !qiangGang && !diangangHuaPao && !tiRob);
     var info = computeFan(winCounts, pl.melds, this.variant, {
-      selfDraw: selfDraw, gangFlower: gangFlower, dingque: pl.dingque,
+      selfDraw: winSelf, gangFlower: gangFlower, gangFlowerPao: diangangHuaPao, dingque: pl.dingque,
       gangPao: gangPao, qiangGang: qiangGang, seaFloor: seaFloor, seaPao: seaPao,
-      tianHu: tianHu && this.variant === 'jiajiang', diHu: diHu && this.variant === 'jiajiang'
+      tianHu: tianHu, diHu: diHu
     });
     if (!info) throw new Error('引擎内部错误：和牌但算番失败');
     var fan = info.fan;
@@ -2752,7 +3051,7 @@ Game.prototype._emitWinS = function (playerIdx, from, tile, selfDraw, special) {
     var deltas = [0, 0, 0, 0];
     var payers = [];
 
-    if (selfDraw) {
+    if (winSelf) {
       for (i = 0; i < 4; i++) {
         if (i === playerIdx) continue;
         if (v.exitOnWin && (s.players[i].won || s.players[i].surrendered)) continue;
@@ -2763,7 +3062,7 @@ Game.prototype._emitWinS = function (playerIdx, from, tile, selfDraw, special) {
         deltas[playerIdx] += paidPoints;
       }
     } else {
-      deltas[from] -= paidPoints;
+      deltas[fromEff] -= paidPoints;
       deltas[playerIdx] += paidPoints;
     }
     for (i = 0; i < 4; i++) {
@@ -2787,9 +3086,9 @@ Game.prototype._emitWinS = function (playerIdx, from, tile, selfDraw, special) {
     var ev = {
       type: 'win',
       player: playerIdx,
-      from: selfDraw ? null : from,
+      from: winSelf ? null : fromEff,
       tile: tile,
-      selfDraw: selfDraw,
+      selfDraw: winSelf,
       hand: pl.hand.slice(),
       patterns: info.patterns.map(function (x) {
         var pp = { name: x.name, fan: x.fan };
@@ -2806,7 +3105,7 @@ Game.prototype._emitWinS = function (playerIdx, from, tile, selfDraw, special) {
       mult: info.mult != null ? info.mult : undefined,
       rawMult: info.rawMult != null ? info.rawMult : Math.pow(2, rawFan),
       shape: info.shape || null,
-      operation: info.operation || null,
+      operation: tiRob ? '抢胡' : (diangangHuaPao ? '点杠花（当点炮）' : (info.operation || null)),
       deltas: deltas,
       scores: this._scores.slice(),
       winnerLeft: !!v.exitOnWin,
@@ -2814,7 +3113,7 @@ Game.prototype._emitWinS = function (playerIdx, from, tile, selfDraw, special) {
       hands: hands,
       melds: melds,
       moreWinners: this._pendingWinSeats ? this._pendingWinSeats.length : 0,
-      flags: { selfDraw: selfDraw, gangFlower: gangFlower, tianHu: tianHu, diHu: diHu, gangPao: gangPao, qiangGang: qiangGang, seaFloor: seaFloor, seaPao: seaPao }
+      flags: { selfDraw: winSelf, rawSelfDraw: selfDrawRaw, tiRob: tiRob, diangangHuaPao: diangangHuaPao, gangFlower: gangFlower, tianHu: tianHu, diHu: diHu, gangPao: gangPao, qiangGang: qiangGang, seaFloor: seaFloor, seaPao: seaPao }
     };
     s.lastWin = ev;
 
@@ -2824,6 +3123,7 @@ Game.prototype._emitWinS = function (playerIdx, from, tile, selfDraw, special) {
     this._replacement = false;
     this._lastDrawnTile = null;
     this._lastDrawWasReplacement = false;
+    this._lastReplacementFrom = null;
     this._skipAutoWin = false;
     this._winCheck = false;
     s.turn = playerIdx; // win 事件当下 state.turn = 赢家
@@ -2832,23 +3132,26 @@ Game.prototype._emitWinS = function (playerIdx, from, tile, selfDraw, special) {
       s.phase = 'resolve';
       var outCount = 0;
       for (i = 0; i < 4; i++) if (s.players[i].won || s.players[i].surrendered) outCount++;
-      var nextSeat = this._nextActive(selfDraw ? playerIdx : from);
+      var nextSeat = this._nextActive(selfDrawRaw ? playerIdx : fromEff);
       if (nextSeat < 0) nextSeat = playerIdx;
       this._nextAfterWin = { turn: nextSeat, phase: 'draw' };
       if (outCount >= 3) this._settlePending = true;
     } else {
-      if (selfDraw) {
+      if (selfDrawRaw) {
         // 血流：自摸后赢家继续；下一次摸打按「摸到不胡/不杠就打出」限制
         s.phase = 'discard';
         this._nextAfterWin = null;
         this._xueliuJustWon = playerIdx;
       } else {
         s.phase = 'resolve';
-        var ns = this._nextActive(from);
-        this._nextAfterWin = { turn: ns < 0 ? (from + 1) % 4 : ns, phase: 'draw' };
+        var ns = this._nextActive(fromEff);
+        this._nextAfterWin = { turn: ns < 0 ? (fromEff + 1) % 4 : ns, phase: 'draw' };
       }
     }
-    if (!this._pendingWinSeats || !this._pendingWinSeats.length) this._robbedBuGang = false;
+    if (!this._pendingWinSeats || !this._pendingWinSeats.length) {
+      this._robbedBuGang = false;
+      this._pendingWinTiRob = false;
+    }
     return ev;
   };
 
@@ -2915,7 +3218,7 @@ Game.prototype._emitWinS = function (playerIdx, from, tile, selfDraw, special) {
     }
 
     // 2.5) 流局退杠：未听牌、未胡、未认输的玩家，退回自己支付过的杠钱（收多少退多少）
-    if (isDraw && ruleOn('surplusGangRefund', true)) {
+    if (isDraw && ruleOn('surplusGangRefund', true) && (this.variant !== 'xuezhan' || ruleOn('gangMoney'))) {
       for (i = 0; i < 4; i++) {
         q = i;
         if (alreadyWon(q) || s.players[q].surrendered) continue;
@@ -2937,6 +3240,7 @@ Game.prototype._emitWinS = function (playerIdx, from, tile, selfDraw, special) {
         for (j = 0; j < 4; j++) {
           if (j === q) continue;
           if (isHuazhu[j]) continue;
+          if (s.players[j].inactive) continue;
           addItem('huazhu', q, j, huazhuPay, '花猪（仍有缺门牌）');
         }
       }
@@ -2965,10 +3269,11 @@ Game.prototype._emitWinS = function (playerIdx, from, tile, selfDraw, special) {
     if (ruleOn('xianggong')) {
       for (i = 0; i < 4; i++) {
         var xg = s.players[i].xianggong;
+        if (s.players[i].inactive) continue;
         if (xg === 'big') {
-          for (j = 0; j < 4; j++) if (j !== i) addItem('xianggong_big', i, j, scoreMoneyFor(v, maxFanFor(v)), '大相公赔满（封顶）');
+          for (j = 0; j < 4; j++) if (j !== i && !s.players[j].inactive) addItem('xianggong_big', i, j, scoreMoneyFor(v, maxFanFor(v)), '大相公赔满（封顶）');
         } else if (xg === 'small') {
-          for (j = 0; j < 4; j++) if (j !== i && tenpaiFlag[j]) addItem('xianggong_small', i, j, 16, '小相公赔叫（4 番）');
+          for (j = 0; j < 4; j++) if (j !== i && tenpaiFlag[j] && !s.players[j].inactive) addItem('xianggong_small', i, j, 16, '小相公赔叫（4 番）');
         }
       }
     }
@@ -3028,12 +3333,26 @@ Game.prototype._emitWinS = function (playerIdx, from, tile, selfDraw, special) {
       pend.chosen = { type: 'dingque', suit: suit };
       return this;
     }
+    if (pend.kind === 'huan') {
+      if (action.type !== 'huan') throw new Error("当前是换三张决策，需要 {type:'huan', tiles:[k,k,k]}");
+      this._validateHuanTilesS(pend.player, action.tiles);
+      pend.chosen = { type: 'huan', tiles: action.tiles.map(Number) };
+      return this;
+    }
     if (pend.kind === 'discard') {
       if (action.type !== 'discard') throw new Error("当前是打牌决策，需要 {type:'discard', tile}");
       var tile = Number(action.tile);
       if (!isFinite(tile) || Math.floor(tile) !== tile) throw new Error('弃牌 tile 非法: ' + action.tile);
       if (pend.options.legalTiles.indexOf(tile) < 0) throw new Error('当前不能打出这张牌: ' + tile);
       pend.chosen = { type: 'discard', tile: tile };
+      return this;
+    }
+    if (pend.kind === 'tirob') {
+      if (action.type !== 'claim') throw new Error("当前是提牌抢胡决策，需要 {type:'claim', claim:'win'|'pass'}");
+      var tc = action.claim;
+      if (tc !== 'win' && tc !== 'pass') throw new Error('提牌抢胡只能选择 胡 或 过');
+      if (tc === 'win' && !pend.options.canWin) throw new Error('当前不能抢胡');
+      pend.chosen = { type: 'claim', claim: tc };
       return this;
     }
     if (pend.kind === 'claim') {
@@ -3073,6 +3392,13 @@ Game.prototype._emitWinS = function (playerIdx, from, tile, selfDraw, special) {
     if (pend.kind === 'dingque') {
       return this._applyDingque(p, chosen.suit);
     }
+    if (pend.kind === 'huan') {
+      var huanPlan = this._huanPlan;
+      if (!huanPlan) return null;
+      huanPlan.chosen[p] = chosen.tiles.slice();
+      if (huanPlan.queue[0] === p) huanPlan.queue.shift();
+      return null;
+    }
     if (pend.kind === 'discard') {
       var pl = s.players[p];
       if (!removeOneFromHand(pl.hand, chosen.tile)) {
@@ -3095,6 +3421,18 @@ Game.prototype._emitWinS = function (playerIdx, from, tile, selfDraw, special) {
       if (this._passLock) this._passLock[p] = null;
       this._justPeng = false;
       return { type: 'discard', player: p, tile: chosen.tile, wallCount: s.wallCount };
+    }
+    if (pend.kind === 'tirob') {
+      var trCtx = this._tiRob;
+      if (trCtx) {
+        if (chosen.claim === 'pass' && this.variant !== 'xueliu') {
+          var trInfo = this._ronInfoS(p, pend.tile, { from: pend.from, qiangGang: true, tiRob: true });
+          if (trInfo) this._passLock[p] = { fan: trInfo.fan, tile: pend.tile };
+        }
+        trCtx.winDecided[p] = true;
+        trCtx.winAccepted[p] = (chosen.claim === 'win');
+      }
+      return null;
     }
 
     // claim
